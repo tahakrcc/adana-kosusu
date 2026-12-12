@@ -45,9 +45,9 @@ class Release(unittest.TestCase):
     def test_prices(self):
         p=self.call('profile')
         self.assertEqual({int(i):v for i,v in p['heroPrices'].items()},
-                         {0:0,1:200,2:350,3:700,4:500})
-        self.assertEqual(p['prices'],dict(scarf=50,pack=120,demir=200,adanaspor=200,
-                         cap01=100,flowers=100,samovar=140,wings=180,pepper=150))
+                         {0:0,1:240,2:420,3:840,4:600})
+        self.assertEqual(p['prices'],dict(scarf=60,pack=140,demir=240,adanaspor=240,
+                         cap01=120,flowers=120,samovar=170,wings=220,pepper=180))
         self.assertEqual(self.call('hero',hero=0)['coins'],0)
         for hero,cost in gamecore.HEROES.items():
             if cost==0:continue
@@ -60,11 +60,12 @@ class Release(unittest.TestCase):
             self.call('hero',hero=0)
             self.assertEqual(self.call('hero',hero=hero,price=0)['hero'],hero)
             self.call('hero',hero=0)
-        self.wallet(50)
-        with self.assertRaisesRegex(ValueError,'Fiyat'): self.call('equip',item='scarf',price=12)
-        with self.assertRaisesRegex(ValueError,'Bakiye'): self.call('equip',item='pack',price=120)
-        self.assertEqual(self.call('profile')['coins'],50)
-        self.assertEqual(self.call('equip',item='scarf',price=50)['coins'],0)
+        scarf=p['prices']['scarf']
+        self.wallet(scarf)
+        with self.assertRaisesRegex(ValueError,'Fiyat'): self.call('equip',item='scarf',price=50)
+        with self.assertRaisesRegex(ValueError,'Bakiye'): self.call('equip',item='pack',price=p['prices']['pack'])
+        self.assertEqual(self.call('profile')['coins'],scarf)
+        self.assertEqual(self.call('equip',item='scarf',price=scarf)['coins'],0)
         self.call('equip',item='')
         self.assertEqual(self.call('equip',item='scarf',price=0)['equipped'],'scarf')
     def test_flow(self):

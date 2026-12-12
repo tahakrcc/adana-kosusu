@@ -8,10 +8,10 @@ import unicodedata
 
 # Listed in lira. Wallet balances and API prices use 50-kuruş coins.
 SHOP_TL = {
-    "scarf": 25, "pack": 60, "demir": 100, "adanaspor": 100,
-    "cap01": 50, "flowers": 50, "samovar": 70, "wings": 90, "pepper": 75,
+    "scarf": 30, "pack": 70, "demir": 120, "adanaspor": 120,
+    "cap01": 60, "flowers": 60, "samovar": 85, "wings": 110, "pepper": 90,
 }
-HERO_TL = {0: 0, 1: 100, 2: 175, 3: 350, 4: 250}
+HERO_TL = {0: 0, 1: 120, 2: 210, 3: 420, 4: 300}
 SHOP = {item: tl * 2 for item, tl in SHOP_TL.items()}
 HEROES = {hero: tl * 2 for hero, tl in HERO_TL.items()}
 SPECIAL = {"cap01":0, "flowers":1, "samovar":2, "wings":3, "pepper":4}
