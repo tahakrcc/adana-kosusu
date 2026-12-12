@@ -1,16 +1,14 @@
-const storeKey = 'adana.player',
-  pendingKey = 'adana.finishes';
-let playerKey = localStorage.getItem(storeKey);
-if (!playerKey) {
-  playerKey = Array.from(crypto.getRandomValues(new Uint8Array(32)), (v) =>
+let playerKey = gameStorage.getItem(storeKey);
+const pendingKey = 'adana.finishes';
+function newKey() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(32)), (v) =>
     v.toString(16).padStart(2, '0'),
   ).join('');
-  localStorage.setItem(storeKey, playerKey);
 }
 let player,
   runId = '',
   peers = [],
-  soundOn = localStorage.getItem('adana.sound') !== 'off',
+  soundOn = gameStorage.getItem('adana.sound') !== 'off',
   sending = false;
 const itemNames = {
   cap01: '01 şapka ve zincir',
@@ -24,11 +22,12 @@ const itemNames = {
   adanaspor: 'Adanaspor forması',
 };
 const currency = (n) => (n * 0.5).toLocaleString('tr-TR', { minimumFractionDigits: 2 }) + ' ₺';
-async function api(route, data = {}) {
+async function api(route, data = {}, credential = playerKey) {
+  if (!credential) throw Error('Önce oyuncu adını gir.');
   const res = await fetch('/api/game?action=' + encodeURIComponent(route), {
     signal: globalThis.AbortSignal?.timeout?.(route === 'live' ? 3500 : 16000),
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + playerKey },
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + credential },
     body: JSON.stringify(data),
   });
   if (!res.headers.get('content-type')?.includes('application/json'))
@@ -42,25 +41,38 @@ function balance() {
   $('#user').textContent = player.name;
   $('#best').textContent = 'Rekor  ' + player.best.toLocaleString('tr-TR') + ' m';
 }
-let flushTask;
+// Keep unsent runs in memory if storage fills up mid-run.
+let memoryQueue, flushTask;
+function queuedScores() {
+  if (memoryQueue) return memoryQueue;
+  try {
+    const list = JSON.parse(gameStorage.getItem(pendingKey) || '[]');
+    if (Array.isArray(list)) return list.filter((s) => s && typeof s.run === 'string');
+  } catch {}
+  return [];
+}
+function saveQueue(list) {
+  memoryQueue = gameStorage.setItem(pendingKey, JSON.stringify(list)) ? null : list;
+  if (memoryQueue?.length) notice('Depolama dolu. Koşun kaydedilene kadar sayfayı açık tut.');
+}
 function flushScores() {
   if (flushTask) return flushTask;
   flushTask = (async () => {
     while (true) {
-      const score = JSON.parse(localStorage.getItem(pendingKey) || '[]')[0];
+      const score = queuedScores()[0];
       if (!score) break;
       try {
         player = await api('finish', score);
         balance();
       } catch (error) {
         if (error.status !== 400) throw error;
-        localStorage.setItem('adana.lastRejected', JSON.stringify(score));
+        gameStorage.setItem('adana.lastRejected', JSON.stringify(score));
         notice('Koşu kaydedilemedi. ' + error.message);
         if ($('#share').dataset.race === score.run) $('#share').hidden = true;
       }
       if ($('#share').dataset.race === score.run) $('#share').disabled = false;
-      const rest = JSON.parse(localStorage.getItem(pendingKey) || '[]').filter((x) => x.run !== score.run);
-      localStorage.setItem(pendingKey, JSON.stringify(rest));
+      const rest = queuedScores().filter((x) => x.run !== score.run);
+      saveQueue(rest);
     }
   })().finally(() => {
     flushTask = null;
@@ -69,7 +81,7 @@ function flushScores() {
 }
 function bankRun() {
   if (!runId) return;
-  const pending = JSON.parse(localStorage.getItem(pendingKey) || '[]');
+  const pending = queuedScores();
   $('#share').dataset.race = runId;
   pending.push({
     run: runId,
@@ -81,8 +93,8 @@ function bankRun() {
   });
   runId = '';
   peers = [];
-  localStorage.setItem(pendingKey, JSON.stringify(pending));
-  flushScores().catch(() => notice('Koşun kaydedilmeyi bekliyor.'));
+  saveQueue(pending);
+  syncPending();
 }
 function notice(text) {
   document.querySelector('#status').textContent = text;
@@ -343,18 +355,18 @@ function settingsPage(body) {
   const switchText = (on) => (on ? 'Açık' : 'Kapalı');
   toggle('Grafik', lowQuality ? 'Performans' : 'Yüksek', () => {
     lowQuality = !lowQuality;
-    localStorage.setItem('adana.low', lowQuality ? 'yes' : 'no');
+    gameStorage.setItem('adana.low', lowQuality ? 'yes' : 'no');
     return lowQuality ? 'Performans' : 'Yüksek';
   });
   toggle('Azaltılmış hareket', switchText(reducedMotion), () => {
     reducedMotion = !reducedMotion;
-    localStorage.setItem('adana.motion', reducedMotion ? 'off' : 'on');
+    gameStorage.setItem('adana.motion', reducedMotion ? 'off' : 'on');
     return switchText(reducedMotion);
   });
   toggle('Ses', switchText(soundOn), () => {
     soundOn = !soundOn;
     gameSound.setEnabled(soundOn);
-    localStorage.setItem('adana.sound', soundOn ? 'on' : 'off');
+    gameStorage.setItem('adana.sound', soundOn ? 'on' : 'off');
     return switchText(soundOn);
   });
   for (const [key, title] of Object.entries({ music: 'Müzik', effects: 'Efektler', speech: 'Konuşma' })) {
@@ -368,6 +380,7 @@ function settingsPage(body) {
     row.append(level);
   }
   story.settings(body);
+  accountSettings(body);
 }
 function openPage(view) {
   const body = $('#pageBody');
@@ -392,8 +405,8 @@ async function begin() {
   try {
     if (mode !== 'paused') {
       await flushScores();
-      const info = await api('start', { race: challenge, intro: !localStorage.getItem('adana.intro') });
-      if (!challenge) localStorage.setItem('adana.intro', 'done');
+      const info = await api('start', { race: challenge, intro: !gameStorage.getItem('adana.intro') });
+      if (!challenge) gameStorage.setItem('adana.intro', 'done');
       runner.selectedIndex = info.hero;
       runId = info.run;
       runVersion = info.version || 1;
@@ -432,15 +445,8 @@ setInterval(async () => {
     sending = false;
   }
 }, 1650);
-const accountReady = api('profile')
-  .then((p) => {
-    player = p;
-    balance();
-    flushScores().catch(() => notice('Kaydedilmemiş koşun var.'));
-  })
-  .catch(() => null);
-
 function enterLobby() {
+  $('#installHint').hidden = true;
   clearRunUI();
   run = newRun();
   ghost = null;
@@ -471,7 +477,7 @@ function enterLobby() {
   $('#home').hidden = !player.named;
   $('#nameGate').hidden = player.named;
   $('.wallet').hidden = !player.named;
-  if (!player.named) $('#entryName').focus();
+  if (!player.named && !matchMedia('(pointer: coarse)').matches) $('#entryName').focus();
 }
 $('#toMenu').onclick = () => {
   if (mode === 'paused' && runId) bankRun();
@@ -479,14 +485,21 @@ $('#toMenu').onclick = () => {
 };
 $('#nameGate').onsubmit = async (e) => {
   e.preventDefault();
-  const submit = $('#nameGate button');
+  const submit = $('#nameGate button[type=submit]');
   submit.disabled = true;
+  $('#restore').disabled = true;
   try {
-    player = await api('name', { name: $('#entryName').value });
+    if (!playerKey) {
+      const key = newKey();
+      if (!gameStorage.setItem(storeKey, key)) throw Error('Kayıt için tarayıcı depolamasını aç.');
+      playerKey = key;
+    }
+    player = await api('register', { name: $('#entryName').value });
     enterLobby();
   } catch (err) {
     notice(err.message);
   } finally {
     submit.disabled = false;
+    $('#restore').disabled = false;
   }
 };

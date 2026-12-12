@@ -39,13 +39,17 @@ function end() {
   $('#info').textContent=Math.floor(dist).toLocaleString('tr-TR')+' m   ·   +'+currency(coins);
   $('h1').textContent=best?'Yeni rekor!':roleNames[run.chase]+' yakaladı!';
   record = Math.max(record, Math.floor(dist));
-  localStorage.adanaRecord = record;
   panel.hidden = false;
   $('#quip').textContent = '';
   $('#start').textContent = 'Tekrar koş';
   $('#share').hidden = false;
   $('#share').disabled = true;
   bankRun();
+  if (!instagram && !isInstalled() && !gameStorage.getItem('adana.installHint') &&
+      (installPrompt || appleMobile || /Android/i.test(navigator.userAgent))) {
+    $('#installHint').hidden = false;
+    gameStorage.setItem('adana.installHint', 'shown');
+  }
 }
 function crash() {
   neighbourhood.hide();
@@ -255,6 +259,7 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 function start() {
+  $('#installHint').hidden = true;
   if (mode !== 'paused') {
     clearRunUI();
     neighbourhood.reset();

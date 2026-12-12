@@ -33,7 +33,7 @@ def pool():
             try:
                 with db.connection() as conn:
                     conn.execute("SELECT pg_advisory_xact_lock(190101)")
-                    if not conn.execute("SELECT to_regclass('players_top')").fetchone()[0]:
+                    if not conn.execute("SELECT to_regclass('player_devices')").fetchone()[0]:
                         for stmt in SCHEMA.split(';'):
                             if stmt.strip(): conn.execute(stmt)
             except Exception:
@@ -57,7 +57,7 @@ def app(environ, start_response):
         return reply(401,{"error":str(e)})
     try:
         action=parse_qs(environ.get("QUERY_STRING",""),max_num_fields=3).get("action",[""])[0]
-        if action not in {"profile","name","leaderboard","equip","hero","start","finish","live"}:
+        if action not in {"profile","resume","register","code","redeem","name","leaderboard","equip","hero","start","finish","live"}:
             return reply(404,{"error":"Geçersiz işlem."})
         size=int(environ.get("CONTENT_LENGTH") or 0)
         if not 0<size<100000 or environ.get("CONTENT_TYPE","").split(';')[0]!="application/json":

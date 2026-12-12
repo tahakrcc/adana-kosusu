@@ -1,11 +1,11 @@
-let lowQuality = localStorage.getItem('adana.low') === 'yes';
+let lowQuality = gameStorage.getItem('adana.low') === 'yes';
 
 let runVersion = courseVersion,
   runSeed,
   ghost,
   ghostIndex = 0;
 let reducedMotion =
-  localStorage.getItem('adana.motion') === 'off' || matchMedia('(prefers-reduced-motion:reduce)').matches;
+  gameStorage.getItem('adana.motion') === 'off' || matchMedia('(prefers-reduced-motion:reduce)').matches;
 const challenge = new URLSearchParams(location.search).get('race');
 const skills = [
   'Her 10 parada bir ekstra 50 kuruş',

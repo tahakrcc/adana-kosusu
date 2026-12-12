@@ -7,9 +7,9 @@ window.story=(()=>{
  let clip=null,nextVoice=0,nextClang=0,recorded=false;
  const seen=id=>'adana.scene18.'+id;
  function launch(id,preview=false){
-   const pref=localStorage.getItem(toggle);
+   const pref=gameStorage.getItem(toggle);
    stage.style.setProperty('--cut',0);
-   const short=!preview&&pref!=='always'&&localStorage.getItem(seen(id));
+   const short=!preview&&pref!=='always'&&gameStorage.getItem(seen(id));
    if(!preview&&(pref==='off'||reducedMotion||challenge)){finishIntro();return}
    clip={id,preview,seconds:short?1.05:3.85,t:short?.73:0,elapsed:0,short,spoken:false};
    mode='intro';$('main').dataset.state='intro';
@@ -17,7 +17,7 @@ window.story=(()=>{
    stage.hidden=false;place.textContent=locations[id];caption.textContent=short?'':runner.options[id].text;
    gameSound.quietVoice();
    if(!short)gameSound.signature(id);
-   if(!preview)localStorage.setItem(seen(id),'yes');
+   if(!preview)gameStorage.setItem(seen(id),'yes');
  }
  function finishIntro(){
    const preview=clip?.preview,id=clip?.id;
@@ -66,8 +66,8 @@ window.story=(()=>{
  }
  function crashLine(id){
    const key='adana.catch.'+id;
-   run.gag=(Number(localStorage.getItem(key)??Math.floor(Math.random()*3))+1)%3;
-   localStorage.setItem(key,String(run.gag));
+   run.gag=(Number(gameStorage.getItem(key)??Math.floor(Math.random()*3))+1)%3;
+   gameStorage.setItem(key,String(run.gag));
    return castLines[id][2+run.gag];
  }
  function caught(){
@@ -79,9 +79,9 @@ window.story=(()=>{
  function settings(body){
    const titles=['Otomatik','Her koşuda','Kapalı'];
    const prefs=['auto','always','off'];
-   let index=Math.max(0,prefs.indexOf(localStorage.getItem(toggle)));
+   let index=Math.max(0,prefs.indexOf(gameStorage.getItem(toggle)));
    const text=()=>'Açılışlar · '+titles[index];
-   const toggleBtn=button(text(),()=>{index=(index+1)%3;localStorage.setItem(toggle,prefs[index]);toggleBtn.textContent=text()});
+   const toggleBtn=button(text(),()=>{index=(index+1)%3;gameStorage.setItem(toggle,prefs[index]);toggleBtn.textContent=text()});
    body.append(toggleBtn);const details=line(body,'','details');line(details,'Sesleri dene','summary');
    const samples=document.createElement('div');samples.className='sampleGrid';details.append(samples);
    const sub=line(details,'');sub.setAttribute('aria-live','polite');

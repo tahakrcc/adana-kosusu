@@ -27,7 +27,7 @@ const gameSound=(()=>{
    }
    riverGain.gain.setTargetAtTime(.53*mix,ctx.currentTime,.09);
  }
- const levels=JSON.parse(localStorage.getItem('adana.levels')||'{"music":24,"speech":94,"effects":68}');
+ const levels=JSON.parse(gameStorage.getItem('adana.levels')||'{"music":24,"speech":94,"effects":68}');
  let music,dialogue,effects,nextBeat=0,beat=0;
  const tune=[0,1,4,5,4,1,0,-2,0, 7,5,4,5,4,1,0,1,4, 5,7,8,7,5,4,1,4,1, 4,1,0,-2,0,1,0,-2,0];
  function mix(){
@@ -37,7 +37,7 @@ const gameSound=(()=>{
    music.gain.setTargetAtTime(levels.music/100*((speech||speakingClip) ? .26 : 1),ctx.currentTime,.09);
  }
  function setLevel(name,value){
-   levels[name]=value;localStorage.setItem('adana.levels',JSON.stringify(levels));mix();
+   levels[name]=value;gameStorage.setItem('adana.levels',JSON.stringify(levels));mix();
  }
  function tone(when,pitch,volume,length,wave='triangle',end=pitch,bus=music){
    const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type=wave;
@@ -75,7 +75,7 @@ const gameSound=(()=>{
    }
    nextBeat+=zone===6?.155:.184;beat++;
  }
- let ctx,master,bank,loading,enabled=localStorage.getItem('adana.sound')!=='off';
+ let ctx,master,bank,loading,enabled=gameStorage.getItem('adana.sound')!=='off';
  let speech=null;
  synth?.getVoices();
  function unlock(){

@@ -1,4 +1,5 @@
 """Shared rules for the local game and the Vercel API."""
+import hashlib
 import json
 import math
 import re
@@ -22,6 +23,11 @@ CREATE TABLE IF NOT EXISTS players(
  id TEXT PRIMARY KEY,name TEXT NOT NULL,coins INTEGER DEFAULT 0,best INTEGER DEFAULT 0,
  owned TEXT DEFAULT '[]',equipped TEXT DEFAULT '',xp INTEGER DEFAULT 0,named INTEGER DEFAULT 0,
  hero INTEGER DEFAULT 0,jersey TEXT DEFAULT '');
+CREATE TABLE IF NOT EXISTS access_codes(
+ player TEXT NOT NULL REFERENCES players(id),kind TEXT NOT NULL,digest TEXT UNIQUE NOT NULL,
+ expires DOUBLE PRECISION,PRIMARY KEY(player,kind));
+CREATE TABLE IF NOT EXISTS player_devices(
+ device TEXT PRIMARY KEY,player TEXT NOT NULL REFERENCES players(id));
 CREATE TABLE IF NOT EXISTS outfits(player TEXT,hero INTEGER,accessory TEXT,jersey TEXT,PRIMARY KEY(player,hero));
 CREATE TABLE IF NOT EXISTS races(run TEXT PRIMARY KEY,seed BIGINT,hero INTEGER,trace TEXT,version INTEGER DEFAULT 1,
  distance INTEGER DEFAULT 0,turns TEXT DEFAULT '[]');
@@ -85,16 +91,70 @@ def purchase(db, key, player, unlock, price, quoted):
     db.execute("UPDATE players SET coins=coins-?,owned=? WHERE id=?",
                (price, json.dumps(player["owned"] + [unlock]), key))
 
+# Codes are independent of the original device credential. Only their hashes persist.
+CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+
+def code_hash(code):
+    return hashlib.sha256(code.encode("ascii")).hexdigest()
+
+def issue_code(db, key, kind, now):
+    if kind not in ("backup", "transfer"):
+        raise ValueError("Geçersiz kod türü.")
+    if not db.execute("SELECT named FROM players WHERE id=?", (key,)).fetchone()[0]:
+        raise ValueError("Önce oyuncu adını gir.")
+    length = 16 if kind == "transfer" else 24
+    code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(length))
+    expires = now + 600 if kind == "transfer" else None
+    db.execute("""INSERT INTO access_codes(player,kind,digest,expires) VALUES(?,?,?,?)
+        ON CONFLICT(player,kind) DO UPDATE SET digest=excluded.digest,expires=excluded.expires""",
+        (key, kind, code_hash(code), expires))
+    return {"code": "-".join(code[i:i+4] for i in range(0,length,4))}
+
+def redeem_code(db, device, raw, now):
+    error = "Kod hatalı, kullanılmış veya süresi dolmuş."
+    if not isinstance(raw,str) or len(raw)>64 or not raw.isascii():
+        raise ValueError(error)
+    code = re.sub(r"[\s-]", "", raw).upper()
+    if len(code) not in (16,24) or any(c not in CODE_ALPHABET for c in code):
+        raise ValueError(error)
+    if db.execute("SELECT 1 FROM players WHERE id=?", (device,)).fetchone():
+        raise ValueError("Yeni bir cihaz anahtarı gerekli.")
+    # Consume and bind in one transaction. A concurrent redemption must not succeed twice.
+    row = db.execute("""DELETE FROM access_codes WHERE digest=? AND (expires IS NULL OR expires>?)
+        RETURNING player,kind""", (code_hash(code),now)).fetchone()
+    if not row:
+        raise ValueError(error)
+    key, kind = row
+    db.execute("INSERT INTO player_devices(device,player) VALUES(?,?)", (device,key))
+    if kind == "backup":
+        db.execute("DELETE FROM access_codes WHERE player=? AND kind='transfer'", (key,))
+    return profile(db,key)
+
 def handle_game(route, db, key, d):
     if not isinstance(d,dict): raise ValueError("Geçersiz istek.")
     now = time.time()
+    device = db.execute("SELECT player FROM player_devices WHERE device=?", (key,)).fetchone()
+    if route == "/api/redeem":
+        if device:
+            raise ValueError("Bu cihaz daha önce bağlanmış.")
+        return redeem_code(db,key,d.get("code"),now)
+    if device:
+        key = device[0]
+    if route == "/api/resume":
+        return profile(db,key) if db.execute("SELECT 1 FROM players WHERE id=?", (key,)).fetchone() else None
     if route == "/api/profile":
         db.execute("INSERT INTO players(id,name) VALUES(?,?) ON CONFLICT(id) DO NOTHING",(key,"Koşucu "+key[:5].upper()))
         return profile(db,key)
+    if route == "/api/register":
+        db.execute("INSERT INTO players(id,name) VALUES(?,?) ON CONFLICT(id) DO NOTHING",(key,""))
     lock = " FOR UPDATE" if getattr(db,"postgres",False) and route!="/api/leaderboard" else ""
     if not db.execute("SELECT 1 FROM players WHERE id=?"+lock,(key,)).fetchone():
         raise ValueError("Oyuncu bulunamadı.")
-    if route == "/api/name":
+    if route == "/api/code":
+        return issue_code(db,key,d.get("kind"),now)
+    if route in ("/api/name","/api/register"):
+        if route == "/api/register" and db.execute("SELECT named FROM players WHERE id=?", (key,)).fetchone()[0]:
+            return profile(db,key)
         if not isinstance(d["name"],str): raise ValueError("Geçersiz ad.")
         name=' '.join(unicodedata.normalize("NFC",d["name"]).split())
         if not any(c.isalnum() for c in name) or any(unicodedata.category(c) in ("Cc","Cf","Cs") for c in name):

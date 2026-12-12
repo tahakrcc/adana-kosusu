@@ -12,7 +12,9 @@ python3 server.py
 
 [Oyunu tarayıcıda aç](http://127.0.0.1:8173/adana-kosusu.html). Telefonda sağa ve sola kaydırarak şerit değiştir, yukarı kaydırarak zıpla, aşağı kaydırarak eğil. Klavyede yön tuşlarını kullan.
 
-Yerel sunucu oyuncuları SQLite ile saklar. Tarayıcı verilerini silersen oyuncu anahtarını kaybedersin.
+Yerel sunucu oyuncuları SQLite ile saklar. Aynı tarayıcı oyuncu anahtarını hatırlar. Tarayıcı verilerini silmeden önce **Ayarlar → Hesabımı yedekle** üzerinden tek kullanımlık kurtarma kodunu al. Kodu kimseyle paylaşma. Yeni cihazda isim ekranından **Hesabımı geri getir** seçeneğini kullan. Kodu kullandıktan sonra yenisini oluştur.
+
+İki cihaz da elindeyse **Başka cihaza aktar** ile 10 dakikalık kod oluşturabilirsin. Bu işlem ilk cihazdaki oturumu açık tutar. Her kod türünde yalnızca en son oluşturulan kod geçerlidir.
 
 ## Yayın ve test
 

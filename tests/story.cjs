@@ -7,7 +7,7 @@ function $(name){
 }
 const state={$,runner:{selectedIndex:0,options:Array.from({length:5},()=>({text:'koşucu'}))},panel:$('section'),gameSound:{
   signature(){},quietVoice(){},voice(i,l){voices.push([i,l])},play(){},speaking(){return false}
-},localStorage:{getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v)},document:{hidden:false},run:{},mode:'menu',fall:0,challenge:'',reducedMotion:false,say(){}};
+},gameStorage:{getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v)},document:{hidden:false},run:{},mode:'menu',fall:0,challenge:'',reducedMotion:false,say(){}};
 state.window=state;
 vm.runInNewContext(read('lines')+'\n'+read('run').split('function hud')[0]+read('story'),state);
 const {story,castLines}=state;

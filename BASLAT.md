@@ -4,7 +4,7 @@
 
 Klasörde Python 3.10 veya üstüyle `python3 server.py` çalıştır ve [oyunu aç](http://127.0.0.1:8173/adana-kosusu.html?v=seyhan23). Model, ses ve tarayıcı dosyaları hazır. Kayıtlar yerel SQLite veritabanında tutulur. Güncelleme sırasında `.game-data` klasörünü koru.
 
-Oyuncu anahtarı tarayıcıda saklanır. Başka bir cihaz, adres ya da tarayıcı profili yeni oyuncu oluşturur. Site verilerini silmek mevcut profile erişimi kaybettirir. Herkese açık sıralamada görünecek bir takma ad seç.
+Oyuncu anahtarı tarayıcıda saklanır. Başka bir tarayıcıya geçmeden veya site verilerini silmeden önce Ayarlar’dan bir kurtarma kodu al. İsim ekranındaki “Hesabımı geri getir” seçeneği aynı sunucuda kayıtlı oyuncuyu açar. İki cihaz da elindeyse 10 dakikalık aktarım kodu kullanabilirsin. Her iki kod da tek kullanımlıktır. Herkese açık sıralamada görünecek bir takma ad seç.
 
 ## Vercel
 

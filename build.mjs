@@ -12,7 +12,6 @@ const blocks = [
 const parts = [];
 for (const block of blocks) {
   const [tag, file, code] = block;
-  if (file === 'world.js') continue;
   parts.push(file ? await bytes(file) : code);
   html = html.replace(tag, '');
 }
@@ -20,10 +19,7 @@ const bundle = parts.join('\n;\n');
 new Script(bundle);
 const filename = 'game-' + hash(bundle) + '.js';
 await writeFile('public/assets/' + filename, bundle);
-html = html.replace(
-  '<script src="assets/world.js',
-  '<script src="assets/' + filename + '"></script><script src="assets/world.js',
-);
+html = html.replace('</main>', '<script src="assets/' + filename + '"></script></main>');
 const world = 'world-' + hash(await bytes('world.js')) + '.js';
 await copyFile('assets/world.js', 'public/assets/' + world);
 const gallery = (await readFile('assets/sofra.html', 'utf8')).replace(/world\.js\?v=[\w-]+/, world);
@@ -32,7 +28,7 @@ await copyFile('assets/transit.js', 'public/assets/transit.js');
 html = html.replace(/world\.js\?v=[\w-]+/, world);
 for (const name of await readdir('assets')) {
   if (['demir.jpg', 'adanaspor.jpg'].includes(name)) continue;
-  if (!/^[\w-]+\.(svg|jpg|png|glb|wav|mp3|txt|css)$/.test(name)) continue;
+  if (!/^[\w-]+\.(svg|jpg|png|glb|wav|mp3|txt|css|webmanifest)$/.test(name)) continue;
   await copyFile('assets/' + name, 'public/assets/' + name);
 }
 if (

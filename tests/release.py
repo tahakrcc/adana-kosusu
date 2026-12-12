@@ -95,6 +95,48 @@ class Release(unittest.TestCase):
                 self.db.execute('UPDATE races SET version=3 WHERE run=?',(run,))
             self.assertEqual(self.call('start',race=run)['version'],3)
         with self.assertRaises(ValueError):self.call('challenge')
+    def test_return_and_transfer(self):
+        owner=self.key
+        self.assertIsNone(self.call('resume'))
+        with self.assertRaises(ValueError): self.call('register',name=' ')
+        self.assertIsNone(self.call('resume'))
+        self.call('profile')  # credential created before the new flow
+        with self.assertRaises(ValueError): self.call('code',kind='backup')
+        self.call('name',name='Seyhan')
+        self.wallet(601)
+        self.call('hero',hero=2,price=420)
+        self.call('equip',hero=2,item='samovar',price=170)
+        saved=self.call('finish',run=self.call('start')['run'],dist=21,coins=3)
+        self.assertEqual(saved,self.call('resume'))
+        self.assertEqual(saved,self.call('register',name='Başka'))
+        backup=self.call('code',kind='backup')['code']
+        transfer=self.call('code',kind='transfer')['code']
+        with self.assertRaises(ValueError): self.call('redeem',code=transfer)
+        self.key=secrets.token_hex(32)
+        self.assertEqual(saved,self.call('redeem',code=transfer.lower().replace('-',' ')))
+        self.assertEqual(saved,self.call('resume'))
+        self.assertEqual(saved,self.call('profile'))
+        self.call('name',name='Yeni ad')
+        self.key=secrets.token_hex(32)
+        with self.assertRaises(ValueError): self.call('redeem',code=transfer)
+        self.assertIsNone(self.call('resume'))
+        restored=self.call('redeem',code=backup)
+        self.assertEqual(restored,dict(saved,name='Yeni ad'))
+        self.key=secrets.token_hex(32)
+        with self.assertRaises(ValueError): self.call('redeem',code=backup)
+        self.key=owner
+        self.assertEqual(restored,self.call('resume'))
+    def test_code_lifetime(self):
+        from unittest.mock import patch
+        self.call('register',name='Toros')
+        old=self.call('code',kind='backup')['code']
+        new=self.call('code',kind='backup')['code']
+        with patch('gamecore.time.time',return_value=1000):
+            transfer=self.call('code',kind='transfer')['code']
+        self.key=secrets.token_hex(32)
+        for invalid in (old,transfer,None,'','1234','a'*1024):
+            with self.assertRaises(ValueError): self.call('redeem',code=invalid)
+        self.assertEqual(self.call('redeem',code=new)['name'],'Toros')
     def test_leaders(self):
         own=self.key
         for i in range(53):
