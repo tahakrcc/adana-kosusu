@@ -7,7 +7,7 @@ const { newCourse, runSpeed, courseVersion } = vm.runInNewContext(
   source + '\n({newCourse, runSpeed, courseVersion})',
   {window: {}, foods: ['kebap', 'şalgam', 'şırdan', 'bici', 'muzlu süt']},
 );
-assert.equal(courseVersion, 6);
+assert.equal(courseVersion, 7);
 assert.equal(runSpeed(0, false), 12);
 assert.equal(runSpeed(600, false), 24);
 assert.equal(runSpeed(1000, false), 27);
@@ -36,7 +36,8 @@ for (let n = 1; n <= seeds; n++) {
   const track = newCourse(seed), items = [], old = [];
   track.extend(271, items);
   newCourse(seed, 3).extend(271, old);
-  assert.deepEqual(items.filter(o => !["limon","mandalina","portakal"].includes(o.k)), old);
+  const previous=[];newCourse(seed,6).extend(271,previous);
+  assert.deepEqual(previous.filter(o => !["limon","mandalina","portakal"].includes(o.k)), old);
   for (let b = 0; b < blocks; b++) {
     const base = 320*b;
     track.extend(base + 271, items);
@@ -68,3 +69,23 @@ assert(mean(1,4) > mean(0,1));
 assert(mean(6,10) > mean(1,4));
 assert(mean(15,20) > mean(6,10));
 console.log(seeds*blocks, 'blocks with an open lane, average barriers:', [mean(0,1),mean(1,4),mean(6,10),mean(15,20)].map(x=>x.toFixed(2)));
+const cities=new Set(),shows=new Set();
+for(let n=0;n<90;n++){
+  const c=newCourse(n),items=[];
+  for(let i=0;i<12;i++){
+    const at=i*320+271,side=n%2;
+    c.extend(at,items);
+    const zone=c.routes[i+1]=c.exits[i][side];
+    c.takeExit(i,side);
+    cities.add(zone);
+    shows.add(c.shows[i].kind);
+    if(i===1)assert.deepEqual([...c.exits[i]],[8,9]);
+    if(i===2)assert.equal(c.exits[i][0],10);
+    if(c.routes[i]===9){
+      for(const k of ['tractor','bale'])assert(items.some(o=>o.k===k && o.position>=i*320));
+    }
+  }
+}
+assert.equal(cities.size,11);
+assert.equal(shows.size,13);
+console.log('11 districts, 13 events, cotton field obstacles and Varda exit OK');

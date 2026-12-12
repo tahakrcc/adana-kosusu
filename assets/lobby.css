@@ -1234,3 +1234,24 @@ section:has([data-view='shop']) {
 @media(prefers-reduced-motion:reduce){#vitamin{animation:none}}
 @media(max-width:460px){#zone{font-size:11px;padding-inline:7px}header{gap:3px}header>*{flex-shrink:0}#zone{flex-shrink:1;text-align:center}}
 @media(max-height:540px){#fruitBar{top:auto;bottom:5%;left:2%;transform:none;font-size:11px;max-width:42%}}
+.menuNav{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.menuNav [data-page=races] svg{fill:#5ce3cb}
+@media(max-width:455px){.menuNav button{font-size:clamp(9px,2.63vw,12px);border-radius:12px}}
+#rival{position:absolute;bottom:12%;left:50%;transform:translateX(-50%);border-radius:18px;padding:6px 14px;background:#154054ee;color:#ffdf83;font-size:14px;pointer-events:none;max-width:90%;width:max-content}
+#rival:empty,#duelResult:empty,main:not([data-state=run]) #rival{display:none}
+#duelResult{color:#7ff4dc;font-weight:800}
+section:has([data-view=races]){max-height:80dvh}
+section:has([data-view=races]) .wallet{display:none}
+#sheet [data-view=races]>button,#sheet .scoreTabs+div>button,#clip{display:block;width:100%;padding:12px 8px;margin:9px 0;background:#28606d;border-radius:12px;color:#ffebbd;font-size:15px}
+#sheet [data-view=races] .goRace,#sheet .scoreTabs+div>button{color:#112f3f;background:linear-gradient(#ffea88,#ffac37);font-weight:900}
+.roomCode{display:block;text-align:center;font:900 28px system-ui;letter-spacing:.12em;color:#ffe598;padding:10px}
+.scoreTabs{display:flex;gap:3px;margin:10px 0}
+#sheet .scoreTabs button{flex:1;font-size:13px;padding:9px 2px;background:#21495b}
+#sheet .scoreTabs [aria-pressed=true]{background:#ffce5f;color:#112f3f}
+.teamCard{border:1px solid #ffffff26;border-radius:14px;padding:12px;margin:8px 0;background:#103444}
+.teamCard strong{display:flex;justify-content:space-between;font-size:14px}
+.teamCard i{display:block;height:6px;border-radius:6px;margin:9px 0 2px;background:linear-gradient(90deg,#ffa52c,#fff08a)}
+.teamCard.selected{border-color:#67f3d3;color:#67f3d3}
+#sheet .teamCard button{padding:6px 13px;margin-top:6px}
+#sheet .teamCard button:hover{background:#227984}
+#weather.hose{background:radial-gradient(ellipse 55% 40% at 0 60%,#8ae6ff66,transparent),radial-gradient(ellipse 55% 40% at 100% 60%,#8ae6ff66,transparent)}

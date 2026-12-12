@@ -54,6 +54,7 @@ function copyAction(ui, label, text) {
 }
 function cleanLink() {
   const url = new URL('/', location.origin);
+  if (/^[A-F0-9]{8}$/.test(invitation)) url.searchParams.set('duel',invitation);
   if (/^[a-f0-9]{32}$/.test(challenge)) url.searchParams.set('race', challenge);
   return url;
 }

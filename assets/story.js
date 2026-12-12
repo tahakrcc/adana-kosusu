@@ -7,14 +7,15 @@ window.story=(()=>{
  let clip=null,nextVoice=0,nextClang=0,recorded=false;
  const seen=id=>'adana.scene18.'+id;
  function launch(id,preview=false){
+   const slug=preview?previewLegend:player.legend;
    const pref=gameStorage.getItem(toggle);
    stage.style.setProperty('--cut',0);
    const short=!preview&&pref!=='always'&&gameStorage.getItem(seen(id));
    if(!preview&&(pref==='off'||reducedMotion||challenge)){finishIntro();return}
-   clip={id,preview,seconds:short?1.05:3.85,t:short?.73:0,elapsed:0,short,spoken:false};
+   clip={id,slug,preview,seconds:short?1.05:3.85,t:short?.73:0,elapsed:0,short,spoken:false};
    mode='intro';$('main').dataset.state='intro';
    panel.hidden=true;$('#pause').hidden=true;$('#skip').hidden=false;$('#castLine').textContent='';
-   stage.hidden=false;place.textContent=locations[id];caption.textContent=short?'':runner.options[id].text;
+   stage.hidden=false;place.textContent=locations[id];caption.textContent=short?'':(specials[slug]?.name||runner.options[id].text);
    gameSound.quietVoice();
    if(!short)gameSound.signature(id);
    if(!preview)gameStorage.setItem(seen(id),'yes');
@@ -24,7 +25,7 @@ window.story=(()=>{
    clip=null;stage.hidden=true;$('#skip').hidden=true;gameSound.quietVoice();
    if(preview){
      mode='menu';$('main').dataset.state='menu';panel.hidden=false;
-     $('#castLine').textContent=castLines[id][0];return;
+     $('#castLine').textContent=specials[previewLegend]?.line||castLines[id][0];return;
    }
    mode='run';$('main').dataset.state='run';$('#pause').hidden=false;
    const shout=chaseLines[run.chase];
@@ -37,7 +38,8 @@ window.story=(()=>{
    c.elapsed+=dt;
    c.t=Math.min(1,(c.short?.73:0)+c.elapsed/c.seconds*(c.short?.27:1));
    if(!c.spoken&&!c.short&&c.t>(c.id===2?.064:.175)){
-     c.spoken=true;caption.textContent=castLines[c.id][1];gameSound.voice(c.id,caption.textContent);
+     c.spoken=true;caption.textContent=specials[c.slug]?.line||castLines[c.id][1];
+     if(c.slug)gameSound.shout(c.slug,c.id);else gameSound.voice(c.id,caption.textContent);
    }
    if(c.t>.72&&!c.cut){c.cut=true;gameSound.play('jump',.8);place.textContent='01   /   ADANA KOŞUSU';caption.textContent='Koş!'}
    stage.style.setProperty('--cut',String(c.short||reducedMotion?0:Math.max(0,1-Math.abs(c.t-.72)*17)));
@@ -57,7 +59,9 @@ window.story=(()=>{
    const bus=run.bus;
    if(bus?.vehicles&&bus.at+bus.offset-dist<28&&!bus.called){
      bus.called=true;gameSound.horn();
-     if(!gameSound.speaking()&&$('#streetCall').hidden){
+     if(bus.name==='Cemalpaşa' && window.cityPlay){
+       cityPlay.call('minibus');nextVoice=age+4;
+     }else if(!gameSound.speaking()&&$('#streetCall').hidden){
        const line=castLines[2][20];gameSound.voice(2,line);say(line);nextVoice=age+4;
      }
    }

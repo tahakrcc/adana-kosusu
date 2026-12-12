@@ -1,3 +1,4 @@
+import {styleBonus} from './festival.js';
 import {makeOpening} from './acting.js';
 import {wearSignature} from './wardrobe.js';
 import * as T from 'three';
@@ -95,7 +96,7 @@ export function makeCastStage({actors, box, material, signboard, texture, shadow
    stages.forEach((stage,j)=>stage.visible=i===j);
    const {model,torso,limbs}=cast[s.preview];
    model.visible=true;
-   wearSignature(model,s.equipped);
+   styleBonus(model,s.legend);wearSignature(model,s.legend?'':s.equipped);
    dress(model,s.jersey||'');
    model.position.set(0,0,0);
    model.rotation.y=[-.20,.30+.055*beat,-.24,.10*Math.sin(t*3),.07*beat][i];
@@ -115,6 +116,18 @@ export function makeCastStage({actors, box, material, signboard, texture, shadow
        arm.rotation.set(-.44-.14*beat,0,side*(.65+.18*beat));elbow.rotation.x=-1.52+.17*beat*side;
      }
    }
+   const champion=i===0&&s.legend==='efe';
+   if(champion){
+     const wave=intro?Math.sin(Math.PI*Math.min(1,u*1.2)):0;
+     model.rotation.y=-.29+.13*beat+(intro?T.MathUtils.smoothstep(u,.44,.96)*Math.PI*2:0);
+     torso.rotation.set(.025+.014*beat,.03*beat,0);
+     for(const [j,[arm,elbow,hip,knee,foot]] of limbs.entries()){
+       const side=j?1:-1;
+       hip.rotation.set(0,0,side*.025);knee.rotation.x=foot.rotation.x=0;
+       arm.rotation.set(-.07,0,j?wave*.9:.03);
+       elbow.rotation.set(j?-.24-1.88*wave:-.1,0,j?-.09-.4*wave:0);
+     }
+   }
    const aim=act(i,u,!!intro);
    let floor=Infinity;
    for(const [,,,,foot] of limbs){foot.localToWorld(sole.set(0,-.143,.06));floor=Math.min(floor,sole.y)}
@@ -124,8 +137,8 @@ export function makeCastStage({actors, box, material, signboard, texture, shadow
    const w=s.w,h=s.h,rect=panel.getBoundingClientRect(),vx=stacked||intro?0:Math.min(w*.52,rect.right+12);
    const vh=stacked&&!intro?Math.max(80,rect.top):h,vw=w-vx;
    const open=T.MathUtils.smoothstep(u,.22,.89);
-   const cy=[.72,1.58,.96,1.12,1.21][i]+(intro?[.52,-.32,.27,.1,.06][i]*open-.045:0);
-   const framedHeight=intro?2.61+open*.67:[1.78,1.78,2.28,2.65,2.73][i];
+   const cy=champion?1.04:[.72,1.58,.96,1.12,1.21][i]+(intro?[.52,-.32,.27,.1,.06][i]*open-.045:0);
+   const framedHeight=champion?2.52:intro?2.61+open*.67:[1.78,1.78,2.28,2.65,2.73][i];
    const halfTan=Math.tan(camera.fov*Math.PI/360);
    const distance=.38+Math.max(framedHeight*h/vh,(intro?2.02+.33*open:2.45)*h/vw)/(2*halfTan);
    camera.aspect=w/h;camera.position.set(aim+(intro&&!s.reducedMotion?.38-.74*u:0),cy+.28,distance);camera.lookAt(aim,cy,0);

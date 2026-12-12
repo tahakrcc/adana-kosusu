@@ -11,7 +11,7 @@ const u32 = (n) => {
   bytes.writeUInt32LE(n);
   return bytes;
 };
-for (const name of ['adana', 'mahalle', 'usta']) {
+for (const name of (process.argv.includes('--efe') ? ['efe'] : ['adana', 'mahalle', 'usta'])) {
   const raw = readFileSync('art/raw/' + name + '.glb');
   const end = 20 + raw.readUInt32LE(12);
   const json = JSON.parse(raw.subarray(20, end).toString());

@@ -171,7 +171,7 @@ export function buildStreet({ scene, chase, actors, shadow, material, signboard,
     'Ziyapaşa',
     'Çakmak Cd.',
     'Baraj Yolu',
-    'Portakal Çiçeği','Optimum AVM',
+    'Portakal Çiçeği','Optimum AVM','Narenciye','Pamuk Tarlaları','Varda Köprüsü',
   ];
   const arrows = boards.map((group, i) =>
     labels.map((name) => {
@@ -238,6 +238,14 @@ export function buildStreet({ scene, chase, actors, shadow, material, signboard,
   box(balcony, 0, 1.65, 0, 2.5, 3.3, 1.05, '#dc935e');
   box(balcony, 0, 2.46, 0.54, 1.8, 1.3, 0.04, '#394748');
   box(balcony, 0, 3.32, 0, 2.64, 0.12, 1.28, '#793828');
+  function extra(parent,i,x,y,z){
+    const r=actors[i].r.clone(true);r.visible=true;r.position.set(x,y,z);parent.add(r);
+    for(const n of ['fular','signature','canta'])r.getObjectByName(n).visible=false;
+    return r;
+  }
+  const aunt=extra(balcony,1,0,1.37,.53);
+  const cook=extra(smokeStall,4,0,0,-.48);
+  const fan=box(cook.getObjectByName('elbow1_4'),0,-.48,0,.29,.34,.04,'#d49d52');
   const rug = new T.Group();
   balcony.add(rug);
   rug.position.set(0, 2.33, 0.6);
@@ -260,7 +268,7 @@ export function buildStreet({ scene, chase, actors, shadow, material, signboard,
       t = s.time;
     const show = s.run.event;
     const section = s.dist % 320;
-    exitSigns.visible = !menu && section > 191 && section < 286;
+    exitSigns.visible = !menu && !!s.exits[Math.floor(s.dist/320)] && section > 191 && section < 286;
     if (exitSigns.visible) {
       const exits = s.exits[Math.floor(s.dist / 320)];
       arrows.forEach((group, i) => group.forEach((mesh, id) => (mesh.visible = id === exits[i])));
@@ -284,7 +292,7 @@ export function buildStreet({ scene, chase, actors, shadow, material, signboard,
       place(truck, show.at + 3 - s.dist, show.side * 2.23);
       bed.rotation.x = 0.44 * T.MathUtils.smoothstep(s.dist, show.at - 56, show.at - 22);
     }
-    petals.visible = (zone === 6 || zone === 8) && !s.reducedMotion && !s.lowQuality;
+    petals.visible = (zone === 6 || zone === 8 || show?.kind==='derby') && !s.reducedMotion && !s.lowQuality;
     if (petals.visible) {
       for (let i = 0; i < petals.count; i++) {
         flake.position.set(
@@ -301,7 +309,7 @@ export function buildStreet({ scene, chase, actors, shadow, material, signboard,
     flags.visible = !s.run.flight && (zone === 6 || zone === 8 || show?.kind === 'derby');
     flags.rotation.y = 0;
     place(flags, 34 - (s.dist % 42), 0);
-    lights.visible = zone === 3;
+    lights.visible = s.run.night>.47 && zone!==10;
     lights.rotation.y = 0;
     place(lights, 18 - (s.dist % 7), 0);
     const gx = stacked ? 1.49 : 2.05;
@@ -311,9 +319,12 @@ export function buildStreet({ scene, chase, actors, shadow, material, signboard,
     if (balcony.visible) {
       balcony.rotation.y = -show.side * 1.05;
       place(balcony, show.at - s.dist, show.side * 4.01);
+      for(const d of [-1,1])aunt.getObjectByName('arm'+d+'_1').rotation.x=-.86-.21*Math.sin(t*13);
       rug.rotation.x = -0.52 - 0.44 * Math.sin(t * 13);
     }
     if (smokeStall.visible) {
+      cook.getObjectByName('arm1_4').rotation.x=-1.32-.34*Math.sin(t*12);
+      fan.rotation.x=.4*Math.sin(t*12);
       smokeStall.rotation.y = -show.side * 0.82;
       place(smokeStall, show.at - s.dist, show.side * 3.94);
       smokeStall.children

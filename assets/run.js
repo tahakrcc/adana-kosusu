@@ -46,6 +46,8 @@ function end() {
   $('#share').hidden = false;
   $('#share').disabled = true;
   bankRun();
+  finishDuel();
+  window.clips?.finish();
   if (!instagram && !isInstalled() && !gameStorage.getItem('adana.installHint') &&
       (installPrompt || appleMobile || /Android/i.test(navigator.userAgent))) {
     $('#installHint').hidden = false;
@@ -69,7 +71,7 @@ function crash() {
 function obstacle(o) {
   if (run.flight || (run.second && run.air + 1.72*Math.sin(Math.PI*jump/.78) > 2.5)) return;
   const jumping = jump > 0.1 && jump < 0.69;
-  const low = ['kasa', 'demirBank', 'adanaBank', 'karpuz'].includes(o.k);
+  const low = ['kasa', 'demirBank', 'adanaBank', 'karpuz','bale'].includes(o.k);
   if ((low && !o.truck && jumping) || (o.k === 'tente' && (slide > 0 || run.small)) || run.grace) return;
   if (run.frozen && low) {
     o.scatter = 0;
@@ -187,7 +189,13 @@ function stepRun(dt) {
   neighbourhood.tick(dist);
   gameSound.score(course.routes[Math.floor(dist / 320)]);
   for (const o of objects) {
+    const oldZ=o.z;
     o.z -= dz;
+    // Moving hazards accelerate toward the player, independently of the frame rate.
+    if(course.version>=7 && (o.k==='tractor'||o.k==='karpuz'&&!o.truck)){
+      const progress=Math.max(0,Math.min(1,(54-(o.position-dist))/48));
+      o.z=o.position-dist-progress*(o.k==='tractor'?10:13);
+    }
     if (o.gone || !!o.sky !== !!run.flight) continue;
     if (o.scatter !== undefined) {
       o.scatter += dt;
@@ -196,8 +204,8 @@ function stepRun(dt) {
     if (o.k === 'coin' && !!o.deck===run.boarded && spice > 0 && o.z >= -dz && o.z < 7 && Math.abs(o.l - x) <= 1.12) o.attracted = true;
     if (o.k === 'tente' && runner.selectedIndex === 3 && Math.abs(o.l - x) < 0.6 && o.z < 8 && o.z > 0)
       run.small = 0.75;
-    const contact = o.obstacle ? 0.65 : 0;
-    if (o.z + dz <= contact || o.z > contact) continue;
+    const contact = o.k==='tractor'?1.8:o.obstacle ? 0.65 : 0;
+    if (oldZ <= contact || o.z > contact) continue;
     const gap = Math.abs(o.l - x);
     if (o.attracted || gap < 0.52) {
       hit(o);
@@ -248,6 +256,8 @@ function frame(t) {
       id: window.story?.clip?.id ?? runner.selectedIndex,
       speaking: gameSound.speaking(),
       preview: castPreview,
+      legend: castPreview>=0 ? previewLegend : player?.legend,
+      champion:run.champion,
       items: objects,
       bends: course.bends,
       peers: visiblePeers(),
@@ -274,7 +284,10 @@ function start() {
     shield = '';
     objects = [];
     run = newRun();
+    run.fixed=!!competition.fixed;
+    run.champion=competition.champion;
     course = newCourse(runSeed,runVersion);
+    window.clips?.reset();
     extendCourse();
     hud();
   }
@@ -286,10 +299,16 @@ function start() {
   panel.hidden = true;
   $('#pause').hidden = false;
   $('#quip').textContent = '';
-  if(!resume)story.reset(runner.selectedIndex);
+  if(resume)window.clips?.resume();
+  if(!resume){
+    if(competition.code){run.chase=[0,3,3,2,1][runner.selectedIndex];$('#pause').hidden=true}
+    else story.reset(runner.selectedIndex);
+    if(player.legend && mode==='run')cityPlay.call(player.legend);
+  }
 }
 function pause() {
   if (mode !== 'run') return;
+  if(competition.code){if(document.hidden){crash();end()}return}
   neighbourhood.hide();
   gameSound.stop();
   mode = 'paused';

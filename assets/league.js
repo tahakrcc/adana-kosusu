@@ -15,6 +15,10 @@ const skills = [
   'Kebapla bir saniye daha hızlı koşar',
 ];
 function visiblePeers() {
+  if(competition.code && mode==='run' && peers[0]?.received){
+    const p=peers[0],lag=Math.min(.95,(performance.now()-p.received)/1000+(p.delay||0));
+    return [{...p,dist:p.dist+lag*runSpeed(p.dist,false,course.version),duel:true}];
+  }
   if (!ghost || mode !== 'run' || !ghost.trace.length) return peers;
   const list = ghost.trace,
     t = run.clock * 10;
@@ -32,6 +36,7 @@ function visiblePeers() {
       ghost: true,
       name: ghost.name + ' · Hayalet',
       hero: ghost.hero,
+      legend: ghost.legend,
       dist: at(1) / 10,
       lane: at(2) / 100,
       jump: at(3) / 100,

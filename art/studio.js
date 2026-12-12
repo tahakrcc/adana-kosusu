@@ -1,3 +1,4 @@
+import {styleBonus} from './festival.js';
 import * as T from 'three';
 import { wearSignature } from './wardrobe.js';
 
@@ -86,7 +87,8 @@ export function fittingStudio({ actors, dress, shadow }) {
     zoom += (Number(f.close || 0) - zoom) * blend;
     hero = i;
     prev = t;
-    wearSignature(m, s.equipped);
+    const bonus=s.legend!=='efe'&&s.id===i && !s.equipped?s.legend:'';
+    styleBonus(m,bonus);wearSignature(m, s.equipped);
     dress(m, s.jersey || '');
     const move = s.reducedMotion ? 0 : Math.sin(t * 1.86 + i);
     m.rotation.y = angle;

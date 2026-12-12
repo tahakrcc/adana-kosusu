@@ -75,7 +75,7 @@ class Release(unittest.TestCase):
         self.wallet(0,['hero4','scarf'])
         self.assertEqual(self.call('hero',hero=4)['coins'],0)
         start=self.call('start')
-        self.assertEqual(start['version'],6)
+        self.assertEqual(start['version'],7)
         run=start['run']
         self.call('live',run=run,dist=2,hero=4,lane=0,height=0)
         self.call('live',run=run,dist=3,hero=4,lane=0,height=4.55,zone=8)
@@ -91,9 +91,9 @@ class Release(unittest.TestCase):
         for i in range(2):self.assertEqual(self.call('equip',hero=4,item='scarf')['coins'],17)
         replay=self.call('start',race=run)
         self.assertEqual(replay['ghost']['hero'],4)
-        self.assertEqual((replay['version'],replay['seed']),(6,start['seed']))
+        self.assertEqual((replay['version'],replay['seed']),(7,start['seed']))
         if not pg:
-            for version in (1,2,3,4,5):
+            for version in (1,2,3,4,5,6):
                 with self.db:
                     self.db.execute('UPDATE races SET version=? WHERE run=?',(version,run))
                 self.assertEqual(self.call('start',race=run)['version'],version)
@@ -154,4 +154,78 @@ class Release(unittest.TestCase):
         self.assertTrue(rows[-1]['me'])
         self.assertEqual(rows,self.call('leaderboard'))
         self.assertTrue(all(set(r)=={'name','place','best','me'} for r in rows))
+    def test_champion(self):
+        self.call('register',name='Seyhan')
+        p=self.call('legend',slug='efe')
+        self.assertEqual((p['hero'],p['legend'],p['coins']),(0,'efe',0))
+        self.assertEqual(self.call('resume')['legend'],'efe')
+        with self.assertRaises(ValueError): self.call('equip',item='demir',hero=0,price=0)
+        self.assertEqual(self.call('hero',hero=0)['legend'],'')
+    def test_daily_route_and_legend(self):
+        from unittest.mock import patch
+        self.call('register',name='Ova')
+        with patch.object(gamecore.time,'time',return_value=1910198800) as clock:
+            r=self.call('start',daily=True)
+            clock.return_value+=110
+            trace=[[i*10,i*125,0,0,0,0] for i in range(101)]
+            turns=[(((r['seed']^0x17b3)*1664525+i*1013904223)>>31)&1 for i in range(4)]
+            with self.assertRaisesRegex(ValueError,'rotası'):
+                self.call('finish',run=r['run'],dist=1250,coins=0,trace=trace,turns=[])
+            self.call('finish',run=r['run'],dist=1250,coins=0,trace=trace,turns=turns)
+            self.assertEqual(self.call('legend',slug='pilot')['hero'],0)
+            self.assertEqual(self.call('legend',slug='farmer')['hero'],2)
+            self.assertEqual(self.call('resume')['legend'],'farmer')
+            self.assertEqual(self.call('hero',hero=0)['legend'],'')
+    def test_competitions(self):
+        from unittest.mock import patch
+        a,b,c=self.key,secrets.token_hex(32),secrets.token_hex(32)
+        with patch.object(gamecore.time,'time',return_value=1810198800+604800*secrets.randbelow(10000)) as clock:
+            for key in (a,b,c):
+                self.key=key
+                self.call('register',name='Koşucu')
+            self.key=a
+            with self.assertRaises(ValueError): self.call('legend',slug='farmer')
+            with self.assertRaises(ValueError): self.call('season',district=4)
+            self.assertEqual(self.call('season',district=1)['selected'],1)
+            self.assertEqual(self.call('season',district=2)['selected'],1)
+            r=self.call('start',daily=True)
+            self.assertTrue(r['fixed'])
+            self.call('finish',run=r['run'],dist=20,coins=0)
+            self.call('finish',run=self.call('start',daily=True)['run'],dist=10,coins=0)
+            prior=self.call('season')
+            self.assertEqual(prior['teams'][1]['best'],20)
+            self.assertEqual(prior['daily'][0]['best'],20)
+            code=self.call('room',op='new')['code']
+            with self.assertRaises(ValueError):self.call('start',room=code)
+            self.key=b
+            self.assertEqual(self.call('start',daily=True)['seed'],r['seed'])
+            self.call('room',op='join',code=code)
+            self.key=c
+            with self.assertRaises(ValueError):self.call('room',op='join',code=code)
+            self.key=b
+            r2=self.call('start',room=code)
+            with self.assertRaises(ValueError):self.call('start',room=code)
+            self.key=a
+            r1=self.call('start',room=code)
+            self.assertEqual(r1['seed'],r2['seed'])
+            self.assertEqual(r1['wait'],5)
+            clock.return_value+=6
+            self.call('live',run=r1['run'],hero=0,lane=-1,dist=11,zone=10,duel=True)
+            self.key=b
+            other=self.call('live',run=r2['run'],hero=0,lane=1,dist=9,zone=9,duel=True)
+            self.assertEqual(other['dist'],11)
+            self.call('finish',run=r2['run'],dist=9,coins=1)
+            self.key=a
+            self.assertEqual(self.call('room',op='poll',code=code)['score'],9)
+            self.call('finish',run=r1['run'],dist=11,coins=0)
+            self.assertEqual(self.call('season')['teams'][1]['best'],20)
+            self.assertEqual(self.call('start')['champion']['best'],20)
+            self.assertFalse(self.call('start')['fixed'])
+            clock.return_value+=86400
+            self.assertNotEqual(self.call('start',daily=True)['seed'],r['seed'])
+            self.assertEqual(self.call('season')['daily'],[])
+            clock.return_value+=6*86400
+            self.assertIsNone(self.call('season')['selected'])
+            self.assertEqual(self.call('start')['champion']['best'],20)
+
 if __name__=="__main__":unittest.main()

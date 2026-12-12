@@ -13,7 +13,8 @@ from PIL import Image
 
 image = np.array(Image.open(sys.argv[1]).convert("RGB"))
 height, width = image.shape[:2]
-chef = "--chef" in sys.argv
+efe = "--efe" in sys.argv
+chef = "--chef" in sys.argv or efe
 r, g, b = image.astype(float).transpose(2, 0, 1)
 mask = (g - np.maximum(r, b) < 35) | (g < 65)
 # Extend boundary colours into the background so filtering doesn't leave a green outline.
@@ -66,9 +67,11 @@ class Figure:
         cutoff=np.interp(t,[.16,.205,.29,.38,.49,.575],[.072,.086,.099,.103,.11,.128])*self.h
         if chef:
             cutoff=np.interp(t,[.16,.205,.29,.34,.40,.49,.55,.61],[.071,.094,.095,.094,.103,.117,.122,.12])*self.h
+        if efe:
+            cutoff=np.interp(t,[.16,.195,.235,.31,.38,.49,.57,.61],[.074,.094,.090,.085,.093,.111,.107,.104])*self.h
         if part=='arm':
             xx=xx[(xx-self.cx)*side>cutoff]
-            if t>.32 and len(xx):
+            if t>(.302 if efe else .32) and len(xx):
                 # Separate sleeve and hand from the jacket hem behind them.
                 runs=np.split(xx,np.flatnonzero(np.diff(xx)>2)+1)
                 xx=runs[-1] if side>0 else runs[0]
@@ -136,6 +139,8 @@ def make_mesh(owner,part,side,t0,t1,pivot):
             depth=radius*(.85 if part!='body' or t<.17 else .68)
             if part=='leg' and t>.90:depth=max(depth,.099)
             offset=.043*max(0,(t-.89)/.11) if part=='leg' else 0
+            if efe and part=='leg':
+                depth=max(depth, np.interp(t,[.49,.58,.71,.9,.94,.99],[.116,.098,.074,.053,.084,.124]))
             face=part=='body' and t<.24
             if face:
                 blend=np.clip((t-.195)/.045,0,1)
@@ -153,13 +158,13 @@ def make_mesh(owner,part,side,t0,t1,pivot):
                     # to its actual position in the sheet rather than the entire row.
                     curve=(1-blend)*math.sqrt(max(0,1-lateral**4))+blend*curve
                     if i<3:
-                        nose_y=(.076,.083,.096)[i]
+                        nose_y=.094 if efe else (.076,.083,.096)[i]
                         tip=math.exp(-((t-nose_y)/.010)**2-(lateral/.19)**2)
                         bridge=math.exp(-((t-nose_y+.015)/.022)**2-(lateral/.15)**2)
                         relief=.012*tip+.008*bridge
                 x=cx+radius*lateral
                 if face and i in (0,2):
-                    ear_y=(.081 if i==0 else .086)
+                    ear_y=.092 if efe else (.081 if i==0 else .086)
                     ear_band=math.exp(-((t-ear_y)/.022)**4)
                     # An ear sits back from the cheek. Let it project sideways
                     # only near the seam shared by the front and back surfaces.
@@ -186,27 +191,27 @@ def make_mesh(owner,part,side,t0,t1,pivot):
         mesh=len(doc['meshes']);doc['nodes'][owner]['mesh']=mesh;doc['meshes'].append(dict(primitives=[]))
     doc['meshes'][mesh]['primitives'].append(primitive)
 
-for i,name in ([(0,'usta')] if chef else enumerate(('genc','teyze','dayi','hamam'))):
+for i,name in ([(0,'efe' if efe else 'usta')] if chef else enumerate(('genc','teyze','dayi','hamam'))):
     views=[Figure(i,j) for j in (0,1)]
     H=2.0 if chef else [2.02,1.90,1.98,2.09][i];scale=H/views[0].h
     root=node(name);zero=np.zeros(3)
-    suffix=4 if chef else i
+    suffix=4 if chef and not efe else i
     top=.056 if i==3 else .001
-    make_mesh(node(name+'_body',root),'body',0,top,.54 if chef else .612 if i==1 else .515,zero)
+    make_mesh(node(name+'_body',root),'body',0,top,.532 if efe else .54 if chef else .612 if i==1 else .515,zero)
     for side in (-1,1):
         def pivot(part,t):
             a,b=views[0].span(t,part,side)
             return np.array([((a+b)*.5-views[0].cx)*scale,H*(1-t),0])
         shoulder=pivot('arm',.21);arm=node(f'arm{side}_{suffix}',root,shoulder)
-        make_mesh(arm,'arm',side,.176,.36,shoulder)
+        make_mesh(arm,'arm',side,.192 if efe else .176,.36,shoulder)
         elbow=pivot('arm',.35);forearm=node(f'elbow{side}_{suffix}',arm,elbow-shoulder)
-        make_mesh(forearm,'arm',side,.34,.598 if chef else .576,elbow)
+        make_mesh(forearm,'arm',side,.34,.600 if efe else .598 if chef else .576,elbow)
         hip=pivot('leg',.50);leg=node(f'leg{side}_{suffix}',root,hip)
-        make_mesh(leg,'leg',side,.527 if chef else .592 if i==1 else .493,.746,hip)
+        make_mesh(leg,'leg',side,.505 if efe else .527 if chef else .592 if i==1 else .493,.746,hip)
         knee=pivot('leg',.725);lower=node(f'knee{side}_{suffix}',leg,knee-hip)
-        make_mesh(lower,'leg',side,.713,.923,knee)
-        ankle=pivot('leg',.911);foot=node(f'foot{side}_{suffix}',lower,ankle-knee)
-        make_mesh(foot,'leg',side,.899,.999,ankle)
+        make_mesh(lower,'leg',side,.713,.944 if efe else .923,knee)
+        ankle=pivot('leg',.923 if efe else .911);foot=node(f'foot{side}_{suffix}',lower,ankle-knee)
+        make_mesh(foot,'leg',side,.928 if efe else .899,.999,ankle)
 
 while len(blob)%4:blob.append(0)
 doc['buffers']=[dict(byteLength=len(blob))]

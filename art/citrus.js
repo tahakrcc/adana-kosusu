@@ -148,7 +148,7 @@ export function citrusEffects(chase,models) {
 }
 
 // Each roadside prop is one shared mesh, with signs kept separate for legibility.
-function tractor() {
+export function tractor() {
   const {box,part,finish}=batch();
   const wheel=new T.CylinderGeometry(1,1,1,16);
   for(const side of [-1,1]){

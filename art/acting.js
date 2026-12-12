@@ -85,6 +85,8 @@ export function makeOpening({stages,cast,tea,teaTop,box,material,signboard,cylin
    const {model,limbs,torso}=cast[i],rise=ease(t,.39,.81),flinch=Math.sin(ease(t,.26,.69)*Math.PI);
    let aim=0;
    if(i===0){
+     pack.visible=!model.userData.efe;
+     if(model.userData.efe){coin.visible=false;return 0}
      const snack=playing?Math.sin(ease(t,0,.43)*Math.PI):0;
      limbs[1][0].rotation.x-=.4*snack;limbs[1][1].rotation.x-=1.27*snack;
      limbs[1][1].rotation.z=-.37-.37*snack;

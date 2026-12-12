@@ -73,6 +73,13 @@ export function boulevard({scene,catalog,material,box,signboard,texture,transit}
  const h=transit.miniRoof,L=transit.miniLength;
  signboard(van,'↑',h+.009,1.67,1.18,.86,'#123736','#ffcf3a');
  van.children.at(-1).rotation.x=-Math.PI/2;
+ // The sliding passenger door stays within the dolmuş footprint.
+ const door=new T.Group();van.add(door);
+ box(door,0,0,0,.042,1.13,.757,'#f3f4f5');
+ box(door,-.026,.235,0,.018,.575,.675,'#20364a');
+ box(door,-.032,-.136,0,.015,.045,.75,'#ff612a');
+ box(door,-.032,-.181,0,.015,.023,.75,'#2983db');
+ box(door,-.038,-.056,.26,.026,.035,.115,'#222a33');
  route.add(van);
  const vehicles=[];
  function vehicle(){
@@ -131,6 +138,9 @@ export function boulevard({scene,catalog,material,box,signboard,texture,transit}
    route.rotation.y=0;place(route,b.at-s.dist,lateral);
    van.visible=!b.legacy;
    if(van.visible){
+     const gap=b.at+b.offset-s.dist;
+     const open=b.name==='Cemalpaşa'?T.MathUtils.smoothstep(28-gap,0,14):0;
+     door.position.set(-.845,.845,L/2-1.59-open*.79);
      van.position.set(b.miniLane*1.75-lateral,0,-b.offset-L/2);
      for(const id in cards)cards[id].visible=id===b.name;
    }

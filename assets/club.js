@@ -99,11 +99,12 @@ function bankRun() {
 function notice(text) {
   document.querySelector('#status').textContent = text;
 }
-function previewCast(id) {
+function previewCast(id,slug='') {
+  previewLegend=slug;
   castPreview = id;
   const desc = $('#ability');
   if (desc) desc.textContent = skills[id] || '';
-  const line =
+  const line = specials[slug]?.line ||
     [
       'Gardaş, bi elli kuruşun var mı?',
       'He komşum, dinliyorum!',
@@ -113,9 +114,9 @@ function previewCast(id) {
     ][id] || '';
   $('#castLine').textContent = line;
   for (const b of document.querySelectorAll('[data-preview]')) {
-    b.setAttribute('aria-pressed', String(Number(b.dataset.preview) === id));
+    b.setAttribute('aria-pressed', String(Number(b.dataset.preview) === id && (b.dataset.legend||"")===slug));
   }
-  gameSound.voice(id, line);
+  if(slug)gameSound.shout(slug,id);else gameSound.voice(id, line);
 }
 const signatures = ['cap01', 'flowers', 'samovar', 'wings', 'pepper'];
 let fittingRoom = null;
@@ -211,7 +212,10 @@ function shop(
     );
     rack.append(b);
   }
-  const different = hero !== player.hero;
+  const champion=player.legend==='efe';
+  const different = champion || hero !== player.hero || (player.legend && slot!=='jersey');
+  if(champion)line(body,'Efe’nin şampiyon kıyafeti sabit.');
+  else if(player.legend && hero===player.hero && slot!=='jersey')line(body,'Gizli koşucunun aksesuarı sabit. Bu parçayı temel karakter giyebilir.');
   const label = different
     ? 'Karakteri seç'
     : active
@@ -238,6 +242,7 @@ function shop(
   body.append(action);
 }
 function home() {
+  cancelRoom();
   fittingRoom = null;
   previewCast(-1);
   $('#pageBody').dataset.view = '';
@@ -263,7 +268,7 @@ function button(title, fn) {
   return b;
 }
 async function page(view) {
-  const headings = { cast: 'Karakterler', leaders: 'Liderlik', shop: 'Mağaza', settings: 'Ayarlar' };
+  const headings = { races:'Yarışlar',cast: 'Karakterler', leaders: 'Liderlik', shop: 'Mağaza', settings: 'Ayarlar' };
   document.querySelector('#home').hidden = true;
   panel.scrollTop = 0;
   document.querySelector('#sheet').hidden = false;
@@ -271,12 +276,14 @@ async function page(view) {
   const body = document.querySelector('#pageBody');
   body.replaceChildren();
   notice('');
+  if(view==='races')return racesPage(body);
   if (view === 'cast') {
     line(body, '').id = 'ability';
     body.append(button('▶ Açılışı izle', () => story.launch(castPreview, true)));
-    previewCast(player.hero);
+    previewCast(player.hero,player.legend);
     await flushScores();
     if (body.dataset.view !== view) return;
+    showSecrets(body,true);
     for (const [i, opt] of Array.from(runner.options).entries()) {
       const price = player.owned.includes('hero' + i) ? 0 : player.heroPrices[i];
       const row = document.createElement('div');
@@ -287,10 +294,10 @@ async function page(view) {
       title.textContent = opt.textContent;
       title.dataset.preview = i;
       title.setAttribute('aria-label', opt.textContent + ' sahnesini göster');
-      title.setAttribute('aria-pressed', String(castPreview === i));
+      title.setAttribute('aria-pressed', String(!previewLegend && castPreview === i));
       title.onclick = () => previewCast(i);
       const action = button(
-        i === player.hero ? 'Seçili' : price === 0 ? 'Seç' : currency(price) + ' · Aç',
+        !player.legend && i === player.hero ? 'Seçili' : price === 0 ? 'Seç' : currency(price) + ' · Aç',
         async () => {
           player = await api('hero', { hero: i, price });
           balance();
@@ -299,17 +306,18 @@ async function page(view) {
           if (body.dataset.view === 'cast') await page('cast');
         },
       );
-      action.disabled = i === player.hero || player.coins < price;
+      action.disabled = (!player.legend && i === player.hero) || player.coins < price;
       row.append(title, action);
       body.append(row);
     }
+    showSecrets(body);
   } else if (view === 'leaders') {
     line(body, 'Yükleniyor…');
     await flushScores().catch(() => {});
     const scores = await api('leaderboard');
     if (body.dataset.view !== 'leaders') return;
     body.replaceChildren();
-    showLeaders(body, scores);
+    await scoreTabs(body, scores);
   } else if (view === 'shop') {
     await flushScores();
     if (body.dataset.view !== view) return;
@@ -379,6 +387,7 @@ function settingsPage(body) {
     level.oninput = () => gameSound.setLevel(key, Number(level.value));
     row.append(level);
   }
+  if(window.clips?.supported)toggle('Son 10 saniyeyi kaydet',switchText(clips.enabled),()=>clips.toggle());
   story.settings(body);
   accountSettings(body);
 }
@@ -396,7 +405,10 @@ document.querySelector('#back').onclick = () => {
   document.querySelector('#pageBody').dataset.view = '';
   home();
 };
-async function begin() {
+async function begin(opts={}) {
+  if(mode==='over'&&competition.code){enterLobby();openPage('races');return}
+  if(mode==='over'&&competition.daily)opts={daily:true};
+  if($('#start').disabled)return;
   gameSound.quietVoice();
   gameSound.unlock();
   const b = document.querySelector('#start');
@@ -405,7 +417,26 @@ async function begin() {
   try {
     if (mode !== 'paused') {
       await flushScores();
-      const info = await api('start', { race: challenge, intro: !gameStorage.getItem('adana.intro') });
+      const sent=performance.now();
+      const info = await api('start', { race: opts.daily||opts.room?null:challenge,daily:opts.daily,room:opts.room, intro: !gameStorage.getItem('adana.intro') });
+      if(opts.room){
+        const target=(sent+performance.now())/2+info.wait*1000;
+        let checked=false;
+        while(waiting===opts.state && performance.now()<target){
+          if(!checked && target-performance.now()<1350){
+            checked=true;
+            await api('room',{op:'poll',code:opts.room});
+          }
+          opts.msg.textContent=opts.opponent+' • '+Math.ceil((target-performance.now())/1000);
+          await delayMs(45);
+        }
+        if(waiting!==opts.state)return;
+        waiting=null;
+      }
+      if(opts.daily||opts.room)home();
+      competition={code:opts.room,opponent:opts.opponent,daily:opts.daily,fixed:info.fixed,champion:info.champion};
+      $('#duelResult').textContent=$('#rival').textContent='';
+      $('#clip').hidden=true;
       if (!challenge) gameStorage.setItem('adana.intro', 'done');
       runner.selectedIndex = info.hero;
       runId = info.run;
@@ -417,35 +448,41 @@ async function begin() {
     }
     start();
   } catch (e) {
+    if(opts.room)throw e;
     notice(e.message);
   } finally {
     b.disabled = false;
   }
 }
+let lastLive=0;
 setInterval(async () => {
   if (mode !== 'run' || document.hidden || !runId || sending) {
     if (mode !== 'run') peers = [];
     return;
   }
+  if(!competition.code&&performance.now()-lastLive<1500)return;
+  lastLive=performance.now();
   sending = true;
   const id = runId;
   try {
     const others = await api('live', {
-      run: id,
+      run: id,duel:!!competition.code,
       dist,
       lane: x,
       height: run.deck + run.air,
       hero: runner.selectedIndex,
       zone: course.routes[Math.floor(dist / 320)],
     });
-    if (runId === id) peers = others;
+    if (runId === id) peers = competition.code?showRival(others):others;
   } catch {
     peers = [];
   } finally {
     sending = false;
   }
-}, 1650);
+}, 570);
 function enterLobby() {
+  competition={};$('#duelResult').textContent=$('#rival').textContent='';
+  window.clips?.clear();
   $('#installHint').hidden = true;
   clearRunUI();
   run = newRun();
@@ -467,7 +504,7 @@ function enterLobby() {
   $('#toMenu').hidden = true;
   panel.hidden = false;
   $('#home h1').textContent = 'Adana Koşusu';
-  $('#info').textContent = runner.options[runner.selectedIndex].text;
+  $('#info').textContent = specials[player.legend]?.name||runner.options[runner.selectedIndex].text;
   $('#start').textContent = challenge ? 'Yarış' : 'Oyna';
   home();
   hud();
@@ -477,6 +514,7 @@ function enterLobby() {
   $('#home').hidden = !player.named;
   $('#nameGate').hidden = player.named;
   $('.wallet').hidden = !player.named;
+  if(player.named&&!usedInvite&&/^[A-F0-9]{8}$/.test(invitation)){usedInvite=true;openPage('races')}
   if (!player.named && !matchMedia('(pointer: coarse)').matches) $('#entryName').focus();
 }
 $('#toMenu').onclick = () => {

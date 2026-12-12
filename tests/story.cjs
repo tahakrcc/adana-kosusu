@@ -5,8 +5,8 @@ function $(name){
   if(!ui.has(name))ui.set(name,{textContent:'',dataset:{},style:{setProperty(){}},querySelector:$,hidden:false});
   return ui.get(name);
 }
-const state={$,runner:{selectedIndex:0,options:Array.from({length:5},()=>({text:'koşucu'}))},panel:$('section'),gameSound:{
-  signature(){},quietVoice(){},voice(i,l){voices.push([i,l])},play(){},speaking(){return false}
+const state={$,previewLegend:"",specials:{efe:{name:"Efe 01",line:"Zirve"}},player:{legend:""},runner:{selectedIndex:0,options:Array.from({length:5},()=>({text:'koşucu'}))},panel:$('section'),gameSound:{
+  shout(slug,i){voices.push([i,slug])},signature(){},quietVoice(){},voice(i,l){voices.push([i,l])},play(){},speaking(){return false}
 },gameStorage:{getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v)},document:{hidden:false},run:{},mode:'menu',fall:0,challenge:'',reducedMotion:false,say(){}};
 state.window=state;
 vm.runInNewContext(read('lines')+'\n'+read('run').split('function hud')[0]+read('story'),state);
@@ -41,3 +41,7 @@ state.reducedMotion=true;story.reset(0);assert.equal(state.mode,'run');
 state.reducedMotion=false;state.challenge=true;story.reset(0);assert.equal(state.mode,'run');
 state.challenge=false;story.launch(3,true);story.finishIntro();assert.equal(state.mode,'menu');
 console.log('5 intro timelines, short replay, background freeze, 125 voice assets, 15 reactions, skip and replay OK');
+state.previewLegend='efe';
+story.launch(0,true);advance(80);
+assert.equal(voices.at(-1)[1],'efe');
+advance(120);assert.equal($('#castLine').textContent,'Zirve');

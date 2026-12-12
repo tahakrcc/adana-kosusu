@@ -1,3 +1,5 @@
+import {bindChampion} from './champion.js';
+import {festival,styleBonus,valley} from './festival.js';
 import {fruitModels,citrusEffects,grove} from './citrus.js';
 import {city,stones,streetBends,tour,riverTexture} from './seyhan.js';
 import {makeNeighbors} from './neighborhood.js';
@@ -34,7 +36,7 @@ async function init() {
  const renderer=new T.WebGLRenderer({canvas:display,alpha:true,antialias:true,powerPreference:'high-performance'});
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
- const [props,cast,chefFile]=await Promise.all([loader.loadAsync('assets/'+rewards),loader.loadAsync('assets/mahalle.glb?v=20b'),loader.loadAsync('assets/usta.glb?v=20b')]);
+ const [props,cast,chefFile,championFile]=await Promise.all([loader.loadAsync('assets/'+rewards),loader.loadAsync('assets/mahalle.glb?v=20b'),loader.loadAsync('assets/usta.glb?v=20b'),loader.loadAsync('assets/efe.glb?v=01')]);
  const library=props.scene;
  for(const model of library.children)model.position.set(0,0,0);
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(47,1,.1,115);
@@ -100,6 +102,7 @@ async function init() {
  const dial=new T.Mesh(new T.CircleGeometry(.46,32),material('#faf0cd'));dial.position.set(0,8.85,1.06);tower.add(dial);box(tower,0,8.99,1.08,.035,.29,.03,'#564437');box(tower,.1,8.85,1.08,.23,.045,.03,'#564437');
  const shadowMap=texture((g,s)=>{let grad=g.createRadialGradient(s/2,s/2,0,s/2,s/2,s/2);grad.addColorStop(0,'#36231ac0');grad.addColorStop(1,'#36231a00');g.fillStyle=grad;g.fillRect(0,0,s,s)},64);
  const shadow=new T.Mesh(new T.PlaneGeometry(1.65,1.18),new T.MeshBasicMaterial({map:shadowMap,transparent:true,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.016;scene.add(shadow);
+ bindChampion(cast.scene.getObjectByName('genc'),championFile.scene.getObjectByName('efe'));
  const actors=['genc','teyze','dayi','hamam','usta'].map((name,index)=>{
    const r=(index===4?chefFile:cast).scene.getObjectByName(name);scene.add(r);
    if(name==='hamam'){
@@ -118,15 +121,15 @@ async function init() {
  });
  const expression={value:0}, sour={value:0};
  const dress=tailor(actors,expression,sour);
- const horizons=['seyhan','kazancilar','buyuk-saat','buyuk-saat','kazancilar','seyhan','kazancilar','seyhan','seyhan'].map((name,i)=>{
+ const horizons=['seyhan','kazancilar','buyuk-saat','buyuk-saat','kazancilar','seyhan','kazancilar','seyhan','seyhan','seyhan','seyhan'].map((name,i)=>{
    const layer=document.createElement('div');layer.className='horizon';
    layer.style.backgroundImage='none';
    layer.dataset.src='url("assets/'+name+'.jpg")';
-   layer.style.filter=['','','','brightness(.52) hue-rotate(212deg)','saturate(.83)','hue-rotate(-12deg)','saturate(1.4)','saturate(.96)','saturate(1.15) hue-rotate(11deg)'][i];
-   layer.style.backgroundPositionX=['50%','50%','50%','90%','8%','10%','90%','94%','78%'][i];
+   layer.style.filter=['','','','brightness(.52) hue-rotate(212deg)','saturate(.83)','hue-rotate(-12deg)','saturate(1.4)','saturate(.96)','saturate(1.15) hue-rotate(11deg)','hue-rotate(24deg)',''][i];
+   layer.style.backgroundPositionX=['50%','50%','50%','90%','8%','10%','90%','94%','78%','75%','93%'][i];
    display.before(layer);return layer;
  });
- const fogPalette=[0xf6cfa6,0xe8ad87,0xc1a0ae,0x625079,0xf5bf89,0xe9a066,0xffbf8e,0xffd9b6,0xffda93].map(c=>new T.Color(c));
+ const fogPalette=[0xf6cfa6,0xe8ad87,0xc1a0ae,0x625079,0xf5bf89,0xe9a066,0xffbf8e,0xffd9b6,0xffda93,0xf7ce9a,0xa4bcc8].map(c=>new T.Color(c));
  const smooth=(a,b,x)=>T.MathUtils.smoothstep(x,a,b);
  const coolKey=new T.Color(0x8dbdff),coolRim=new T.Color(0xff447a);
  const cameraTarget=new T.Vector3();
@@ -196,14 +199,15 @@ async function init() {
  signboard(kiosk,'MUZLU SÜT',.58,1.35,1.86,.37,'#386044','#ffe4a4');
  for(const dx of [-.75,-.17,.46]){const cup=milk.clone();cup.position.set(dx,.98+.285*.74,1.556);cup.scale.setScalar(.74);kiosk.add(cup)}
  addWardrobe(actors);
- const studio=fittingStudio({actors,dress,shadow});
+
  const drawBoulevard=boulevard({scene,catalog,material,box,signboard,texture,transit:window.adanaTransit});
  const nearby=new Map();
  function remoteRunner(peer){
    const actor=actors[peer.hero].r.clone(true);actor.visible=true;scene.add(actor);dress(actor,peer.jersey||'');
+   styleBonus(actor,peer.legend);
    actor.getObjectByName('upperBody').rotation.set(0,0,0);
    wearSignature(actor,'');actor.scale.setScalar(1);
-   if(peer.ghost)actor.traverse(part=>{
+   if(peer.ghost||peer.duel)actor.traverse(part=>{
      if(part.isMesh){const old=part.material;part.material=old.clone();part.material.onBeforeCompile=old.onBeforeCompile;part.material.customProgramCacheKey=old.customProgramCacheKey;part.material.transparent=true;part.material.opacity=.46}
    });
    const labelCanvas=document.createElement('canvas');labelCanvas.width=384;labelCanvas.height=64;
@@ -211,7 +215,7 @@ async function init() {
    g.font='bold 33px system-ui';g.fillStyle='#ffebbe';g.textAlign='center';g.fillText(peer.name,192,44,360);
    const tex=new T.CanvasTexture(labelCanvas);tex.colorSpace=T.SRGBColorSpace;
    const label=new T.Sprite(new T.SpriteMaterial({map:tex}));label.scale.set(1.65,.32,1);label.position.y=2.48;actor.add(label);
-   return {actor,label,forward:peer.dist,lane:peer.lane,legs:[-1,1].map(side=>actor.getObjectByName('leg'+side+'_'+peer.hero))};
+   return {actor,label,faded:peer.ghost||peer.duel,forward:peer.dist,lane:peer.lane,legs:[-1,1].map(side=>actor.getObjectByName('leg'+side+'_'+peer.hero))};
  }
  function parkBench(team,primary,secondary){
    const bench=new T.Group(),iron='#454b47';
@@ -250,6 +254,20 @@ async function init() {
    const flight=coin.animate([{transform:'translate(0,0) scale(1)'},{transform:'translate('+dx*.36+'px,'+(dy*.68-20)+'px) scale(1.16)',offset:.48},{transform:'translate('+dx+'px,'+dy+'px) scale(.55)'}],{duration:480,easing:'ease-in'});
    flight.onfinish=()=>{coin.remove();hud.animate([{transform:'scale(1.08)'},{transform:'scale(1)'}],{duration:135})};flight.oncancel=()=>coin.remove();
  };
+ const cityLife=festival({actors,scene,chase,segments,catalog,material,box,signboard,dress});
+ const studio=fittingStudio({actors,dress,shadow});
+ const darkFog=new T.Color('#342e59');
+ const drizzle=new T.InstancedMesh(new T.BoxGeometry(.012,.38,.012),new T.MeshBasicMaterial({color:0xc1ddff,transparent:true,opacity:.51,depthWrite:false}),164);
+ drizzle.frustumCulled=false;chase.add(drizzle);
+ const drop=new T.Object3D();
+ const shimmer={value:0},phase={value:0};
+ road.material.onBeforeCompile=shader=>{
+   Object.assign(shader.uniforms,{shimmer,phase});
+   shader.fragmentShader='uniform float shimmer;uniform float phase;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+    vec2 uvHeat=vMapUv;
+    uvHeat.x+=shimmer*.006*sin(gl_FragCoord.y*.27+phase*8.)*smoothstep(6.,22.,vViewPosition.z);
+    diffuseColor*=texture2D(map,uvHeat);`);
+ };
  const renderCast=makeCastStage({actors,box,material,signboard,texture,shadow,dress});
  const drawNeighbors=makeNeighbors({scene,actors,box,material,signboard,shadow});
  const animate=motion({actors,box,material,catalog});
@@ -281,20 +299,38 @@ async function init() {
  const menu=s.mode==='menu',t=s.time,index=Math.floor(s.dist/320),district=s.routes[index];
  const zoneAt=d=>s.routes[Math.max(0,Math.floor(d/320))]??district;
  const section=s.dist%320,upcoming=s.routes[index+1],blend=smooth(274,320,section);
- const night=(district===3?1-blend:0)+(upcoming===3?blend:0);
+ const cycle=menu?0:(s.dist%1520);
+ const night=s.run.night=Math.max((district===3?1-blend:0)+(upcoming===3?blend:0),smooth(364,571,cycle)*(1-smooth(917,1135,cycle)));
+ const rain=smooth(1040,1100,cycle)*(1-smooth(1290,1360,cycle));
+ drizzle.visible=rain>.04&&!s.lowQuality&&!s.reducedMotion;
+ if(drizzle.visible){
+   drizzle.material.opacity=.45*rain;
+   for(let i=0;i<drizzle.count;i++){
+     drop.position.set(Math.sin(i*14)*7,10-((t*16+i*.83)%10),6-((i*1.755+s.dist*.12)%32));
+     drop.rotation.z=.15;drop.updateMatrix();drizzle.setMatrixAt(i,drop.matrix);
+   }
+   drizzle.instanceMatrix.needsUpdate=true;
+ }
+ shimmer.value=+(s.run.temp===50&&s.run.event?.kind==='heat'&&!s.run.cooled&&!s.reducedMotion);
+ phase.value=t;
  key.intensity=2.7-2.45*night;rim.intensity=1.65+night;
  key.color.set(0xffdfad).lerp(coolKey,night);
  rim.color.set(0xffce98).lerp(coolRim,night);
  // Paint opaque base first; fade the approaching district over it.
  horizons.forEach((layer,i)=>{
    if((i===district||i===upcoming&&section>195)&&layer.dataset.src){
-     layer.style.backgroundImage=layer.dataset.src;delete layer.dataset.src;
+     layer.style.backgroundImage=i===10?'url("'+valley()+'")':layer.dataset.src;delete layer.dataset.src;
+   }
+   if(i===district||i===upcoming){
+     layer.dataset.base??=layer.style.filter;
+     layer.style.filter=layer.dataset.base+' brightness('+(1-.62*night-.24*rain).toFixed(2)+') saturate('+(1-.49*night).toFixed(2)+')';
    }
    layer.style.zIndex=i===upcoming?'-1':'-2';
    layer.style.opacity=i===district?'1':i===upcoming?String(blend):'0';
  });
  scene.fog.density=.017-.004*((district===0?1-blend:0)+(upcoming===0?blend:0))-.006*((district===7?1-blend:0)+(upcoming===7?blend:0));
- scene.fog.color.copy(fogPalette[district]).lerp(fogPalette[upcoming],blend);
+ scene.fog.color.copy(fogPalette[district]).lerp(fogPalette[upcoming]||fogPalette[district],blend).lerp(darkFog,night*.87);
+ scene.fog.density+=.009*rain+(district===10?.009:0);
  // V decreases toward the camera. Advance the texture phase to keep each stone beside its lamp.
  const metersPerRepeat=road.geometry.parameters.height/paving.repeat.y;
  paving.offset.y=(s.dist%metersPerRepeat)/metersPerRepeat;
@@ -329,8 +365,10 @@ async function init() {
    const alongRoad=Math.max(0,s.dist-segment.position.z);
    const zone=zoneAt(alongRoad+.001);
    farms[i].visible=zone===8;
-   const hasShops=![0,5,7,8].includes(zone) && !(s.run.bus&&Math.abs(alongRoad-s.run.bus.at+11)<9);
-   const onBridge=zone===0&&alongRoad%320>=86&&alongRoad%320<222;
+   cityLife.pieces[i].c.visible=zone===9;
+   cityLife.pieces[i].v.visible=zone===10;
+   const hasShops=![0,5,7,8,9,10].includes(zone) && !(s.run.bus&&Math.abs(alongRoad-s.run.bus.at+11)<9);
+   const onBridge=zone===10||zone===0&&alongRoad%320>=86&&alongRoad%320<222;
    if(!onBridge){
      const forward=-segment.position.z;
      for(const side of [-1,1]){
@@ -349,12 +387,15 @@ async function init() {
    }
    verges[i].visible=!onBridge;
    const shopsHere=hasShops&&i%3!==1;
-   markets[2*i].visible=markets[2*i+1].visible=shopsHere;
+   const openPlaza=s.champion&&!s.run.bus&&Math.abs(alongRoad%320-74)<8.25;
+   const stallSpace=night>.05&&Math.abs(alongRoad%320-234)<8.25;
+   markets[2*i].visible=shopsHere&&!stallSpace&&Math.abs(alongRoad%320-68)>6;
+   markets[2*i+1].visible=shopsHere&&!openPlaza;
    const local=alongRoad%320;
    for(const side of [-1,1]){
      const clear=!(side<0&&(Math.abs(local-68)<10||(zone===2&&Math.abs(local-160)<9)));
      const residential=zone===0&&!onBridge&&Math.abs(local-86)>6&&Math.abs(local-222)>6;
-     buildings[2*i+(side>0?1:0)].visible=clear&&((residential&&(i+side+1)%4!==1)||
+     buildings[2*i+(side>0?1:0)].visible=clear&&!(side>0?openPlaza:stallSpace)&&((residential&&(i+side+1)%4!==1)||
        (hasShops&&!shopsHere&&[1,2,4,6].includes(zone)));
    }
  });
@@ -370,21 +411,21 @@ async function init() {
    if(sign.visible)placeOnRoad(sign,ahead,i%2?4.35:-4.35);
  });
  const kioskAhead=68-s.dist%320;
- kiosk.visible=district!==8&&district!==7&&!s.run.bus&&kioskAhead>-14&&kioskAhead<100;kiosk.rotation.y=.18;
+ kiosk.visible=district<8&&district!==7&&!s.run.bus&&kioskAhead>-14&&kioskAhead<100;kiosk.rotation.y=.18;
  placeOnRoad(kiosk,kioskAhead,-6.18);
  drawStreet(s,placeOnRoad,district,stackedPanel.matches);
  drawNeighbors(s,placeOnRoad,district,kiosk);
  drawBoulevard(s,placeOnRoad,district);
  const live=s.mode==='run'?s.peers:[];
  for(const [id,other] of nearby)if(!live.some(p=>p.id===id)){
-   if(id==='ghost')other.actor.traverse(o=>{if(o.isMesh)o.material.dispose()});
+   if(other.faded)other.actor.traverse(o=>{if(o.isMesh)o.material.dispose()});
    scene.remove(other.actor);other.label.material.map.dispose();other.label.material.dispose();nearby.delete(id);
  }
  for(const peer of live){
    let other=nearby.get(peer.id);
    if(!other){other=remoteRunner(peer);nearby.set(peer.id,other)}
    dress(other.actor,peer.jersey||'');
-   other.forward=T.MathUtils.lerp(other.forward,peer.dist,.10);other.lane=T.MathUtils.lerp(other.lane,peer.lane,.14);
+   other.forward=T.MathUtils.lerp(other.forward,peer.dist,peer.duel?.42:.10);other.lane=T.MathUtils.lerp(other.lane,peer.lane,.14);
    other.actor.rotation.set(0,Math.PI,0);other.actor.position.y=(peer.height||0)+.05*Math.abs(Math.sin(t*13))+Math.sin(Math.PI*(peer.jump||0)/.78)*1.72;
    other.actor.getObjectByName('upperBody').rotation.x=peer.slide?1.15:0;
    placeOnRoad(other.actor,other.forward-s.dist,other.lane*1.75);
@@ -415,6 +456,7 @@ async function init() {
    root.visible=!menu;root.rotation.set(0,0,0);root.position.y=o.deck||0;
    const pull=o.attracted?1-smooth(0,7,o.z):0;
    let lateral=T.MathUtils.lerp(o.l,s.x,pull)*1.75;
+   if(o.k==='dayi')lateral=o.l*(1.75+1.28*smooth(14,34,o.z));
    if(o.k==='karpuz')lateral=T.MathUtils.lerp(lateral,s.run.event?.side*2.23||lateral,smooth(9,37,o.z));
    if(o.k==='külah')lateral*=smooth(11,20,o.z)*-1+1;
    placeOnRoad(root,o.z,lateral);
@@ -423,7 +465,19 @@ async function init() {
      model.rotation.x=t*10;
      model.position.y+=smooth(24,37,o.z)*.66+.16*Math.abs(Math.sin(o.z*.49));
    }
-   if(o.k==='halay')model.position.y+=.16*Math.abs(Math.sin(t*7));
+   if(o.k==='dayi'){
+     const sitting=smooth(34,46,o.z);
+     model.position.y-=.31*sitting;
+     for(const d of [-1,1]){
+       model.getObjectByName('leg'+d+'_2').rotation.x=-1.49*sitting+.53*Math.sin(t*11)*d*(1-sitting);
+       model.getObjectByName('knee'+d+'_2').rotation.x=1.45*sitting;
+       model.getObjectByName('arm'+d+'_2').rotation.z=d*(1-sitting)*1.31;
+     }
+   }
+   if(o.k==='halay'){
+     model.position.y+=.16*Math.abs(Math.sin(t*7));
+     model.position.x=.096*Math.sin(t*7);
+   }
    if(o.obstacle&&o.scatter===undefined&&s.run.frozen&&['kasa','karpuz','demirBank','adanaBank'].includes(o.k)){
      model.rotation.z=.043*Math.sin(t*30);
    }else model.rotation.z=0;
@@ -448,7 +502,7 @@ async function init() {
  const lift=s.run.deck+s.run.air+Math.sin(Math.PI*s.jump/.78)*1.72;
  const crouch=smooth(0,.18,.8-s.slide)*smooth(0,.24,s.slide);
  animate(s,menu,lift,crouch);
- const actor=actors[s.id].r;wearSignature(actor,s.equipped);dress(actor,s.jersey||'');
+ const actor=actors[s.id].r;styleBonus(actor,s.legend);wearSignature(actor,s.legend?'':s.equipped);dress(actor,s.jersey||'');
  drawCitrus(s,lift);
  drawEffects(s,lift,crouch);shadow.position.x=s.x*1.75;shadow.position.z=actor.position.z-.4*smooth(.44,1.36,s.fall);shadow.position.y=.024+(s.run.boarded?(s.run.overBus?.k==='otobüs'?s.transit.roof:s.run.bus?.legacy?s.run.deck:s.transit.miniRoof):0);
  if(menu){
@@ -463,7 +517,9 @@ async function init() {
    cam.position.set(T.MathUtils.lerp(s.x*.2,focus+cut*1.5,zoom),T.MathUtils.lerp(5.15+cameraLift,1.55+.48*caught,zoom),T.MathUtils.lerp(portrait?10.3:9,4.23+1.08*caught,zoom));
    cam.lookAt(chase.localToWorld(cameraTarget.set(T.MathUtils.lerp(s.x*.09,focus,zoom),T.MathUtils.lerp(1.38+cameraLift*.83,1.07,zoom),T.MathUtils.lerp(-8.2,caught,zoom))));
  }
+ cityLife.draw(s,placeOnRoad,night,cam);
  renderer.render(scene,cam);
+ if(s.mode==='run'||s.mode==='falling')window.clips?.sample(display,s,horizons[district]);
  if(balloon.textContent){
    if(s.fall>.48){head.set(actor.position.x,1.44+smooth(.65,1.46,s.fall)*.62,actor.position.z);chase.localToWorld(head)}
    else{head.set(0,s.id===3?2.54:2.26,0);actor.localToWorld(head)}head.project(cam);

@@ -122,7 +122,7 @@ export function tailor(actors, expression, sour = {value:0}) {
     const code = i + '/' + key + '/' + arm;
     if (cloth.has(code)) return cloth.get(code);
     const base = actors[i].r.getObjectByName(
-      ['genc', 'teyze', 'dayi', 'hamam', 'usta'][i] + '_body',
+      ['genc', 'teyze', 'dayi', 'hamam', 'usta'][i] + (i===0?'_body_surface':'_body'),
     ).material;
     const m = base.clone();
     m.customProgramCacheKey = () => code;

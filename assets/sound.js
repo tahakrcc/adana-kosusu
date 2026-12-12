@@ -67,7 +67,7 @@ const gameSound=(()=>{
    if(nextBeat>ctx.currentTime+.09)return;
    mix();
    const position=beat%9;
-   const pitch=220*Math.pow(2,(tune[beat%tune.length]+[0,5,0,-5,3,-2,5,2,7][zone])/12);
+   const pitch=220*Math.pow(2,(tune[beat%tune.length]+[0,5,0,-5,3,-2,5,2,7,3,-3][zone])/12);
    if(position===0||position===4||position===6)tone(nextBeat,128,.48,.22,'sine',47);
    if(position===2||position===8)tone(nextBeat,820,.095,.074,'triangle',320);
    if(beat%36<27||position%2===0){
@@ -194,6 +194,25 @@ const gameSound=(()=>{
    const sounds=[[[0,1100,80,.055],[.16,1400,95,.04]],[[0,820,130,.25],[.23,660,105,.25]],[[0,1410,1400,.48],[.1,2550,2540,.38]],[[0,250,650,.22],[.15,300,850,.17],[.28,330,1150,.18]]];
    for(const [delay,hz,end,len] of sounds[id])tone(ctx.currentTime+delay,hz,.09,len,id===2?'sine':'triangle',end,effects);
  }
- return {signature,clang,unlock,play,ding,horn,voice,quietVoice,bridge,stop,setEnabled,levels,setLevel,score,
+ function shout(key,who=0,chant=false){
+   if(!enabled||!levels.speech||document.hidden)return;
+   quietVoice();unlock();const turn=voiceTurn;
+   playClip('assets/olay-'+key+'.mp3',turn,who);
+   if(chant && ctx){
+     for(let i=0;i<7;i++)tone(ctx.currentTime+i*.29,92,.16,.17,'triangle',46,effects);
+     for(let i=1;i<=4;i++)setTimeout(()=>{
+       if(turn!==voiceTurn||!enabled||document.hidden)return;
+       const buf=decoded.get('assets/olay-'+key+'.mp3');
+       buf?.then(({buffer})=>{
+         if(turn!==voiceTurn||!enabled)return;
+         const src=ctx.createBufferSource(),g=ctx.createGain();
+         src.buffer=buffer;src.playbackRate.value=.77+.084*i;g.gain.value=.28;
+         src.connect(g);g.connect(dialogue);sources.add(src);
+         src.onended=()=>{sources.delete(src);src.disconnect();g.disconnect()};src.start();
+       }).catch(()=>{});
+     },i*58);
+   }
+ }
+ return {shout,get mixer(){return master},signature,clang,unlock,play,ding,horn,voice,quietVoice,bridge,stop,setEnabled,levels,setLevel,score,
    speaking:()=>Boolean(speakingClip||speech)};
 })();
