@@ -34,13 +34,17 @@ function randomStream(seed) {
     return state / 4294967296;
   };
 }
-const courseVersion = 4;
+const courseVersion = 5;
 function difficulty(distance) {
   return distance / (distance + 1000);
 }
-function runSpeed(distance, boosted, version) {
+function runSpeed(distance, boosted, version = courseVersion) {
   // Shared by movement and the dolmuş jump cue. Replays keep their original pace.
-  const base = version >= 4 ? 12 + 20 * difficulty(distance) : 12 + Math.min(10, distance / 140);
+  // Keep obstacle generation independent of pace. Half the extra speed arrives by 600 m.
+  let base;
+  if (version >= 5) base = 12 + 24 * (distance / (distance + 600));
+  else if (version === 4) base = 12 + 20 * difficulty(distance);
+  else base = 12 + Math.min(10, distance / 140);
   return boosted ? Math.min(38, base * 1.65) : base;
 }
 function newCourse(seed = crypto.getRandomValues(new Uint32Array(1))[0], version = courseVersion) {

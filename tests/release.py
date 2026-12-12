@@ -75,7 +75,7 @@ class Release(unittest.TestCase):
         self.wallet(0,['hero4','scarf'])
         self.assertEqual(self.call('hero',hero=4)['coins'],0)
         start=self.call('start')
-        self.assertEqual(start['version'],4)
+        self.assertEqual(start['version'],5)
         run=start['run']
         self.call('live',run=run,dist=2,hero=4,lane=0,height=0)
         data=dict(run=run,dist=30,coins=16,bonus=1,trace=[[0,0,0,0,0],[10,150,0,0,0],[21,300,0,0,0]])
@@ -89,11 +89,12 @@ class Release(unittest.TestCase):
         for i in range(2):self.assertEqual(self.call('equip',hero=4,item='scarf')['coins'],17)
         replay=self.call('start',race=run)
         self.assertEqual(replay['ghost']['hero'],4)
-        self.assertEqual((replay['version'],replay['seed']),(4,start['seed']))
+        self.assertEqual((replay['version'],replay['seed']),(5,start['seed']))
         if not pg:
-            with self.db:
-                self.db.execute('UPDATE races SET version=3 WHERE run=?',(run,))
-            self.assertEqual(self.call('start',race=run)['version'],3)
+            for version in (1,2,3,4):
+                with self.db:
+                    self.db.execute('UPDATE races SET version=? WHERE run=?',(version,run))
+                self.assertEqual(self.call('start',race=run)['version'],version)
         with self.assertRaises(ValueError):self.call('challenge')
     def test_return_and_transfer(self):
         owner=self.key

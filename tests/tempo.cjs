@@ -7,12 +7,20 @@ const { newCourse, runSpeed, courseVersion } = vm.runInNewContext(
   source + '\n({newCourse, runSpeed, courseVersion})',
   {window: {}, foods: ['kebap', 'şalgam', 'şırdan', 'bici', 'muzlu süt']},
 );
-assert.equal(courseVersion, 4);
+assert.equal(courseVersion, 5);
+assert.equal(runSpeed(0, false), 12);
+assert.equal(runSpeed(600, false), 24);
+assert.equal(runSpeed(1000, false), 27);
+assert.equal(runSpeed(1000, true), 38);
 assert.equal(runSpeed(0, false, 4), 12);
 let previous = 0;
 for (const distance of [0,100,320,640,1000,1400,2000,3000,5000,10000,50000]) {
-  const speed = runSpeed(distance, false, 4);
-  const boost = runSpeed(distance, true, 4);
+  const speed = runSpeed(distance, false, courseVersion);
+  const boost = runSpeed(distance, true, courseVersion);
+  const v4 = 12 + 20 * (distance / (distance + 1000));
+  assert.equal(runSpeed(distance, false, 4), v4);
+  assert.equal(runSpeed(distance, true, 4), Math.min(38, 1.65 * v4));
+  assert(speed < 36 && (distance === 0 || speed > v4));
   assert(speed > previous && speed < boost && boost <= 38);
   previous = speed;
   for (const version of [1,2,3]) {
