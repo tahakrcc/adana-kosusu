@@ -23,14 +23,15 @@ const transit = window.adanaTransit = (() => {
   function available(bus,zone){
     return zone===7 || ([3,4,5].includes(zone)&&bus.chance<.56);
   }
-  function arrange(slots,bus,zone) {
+  function arrange(slots,bus,zone,version) {
     if(!available(bus,zone))return;
     const [coach,van]=bus.vehicles;
+    const landingSpace = version >= 4 ? 27 : 17;
     const clear=[-1,0,1].find(l=>l!==coach.l&&l!==van.l);
     // Keep an alternative lane open, including during a kebab boost.
     for(let i=slots.length-1;i>=0;i--){
       const o=slots[i];
-      if(o.position<coach.start-27||o.position>van.end+17)continue;
+      if(o.position<coach.start-27||o.position>van.end+landingSpace)continue;
       if(o.obstacle || o.k==='coin')slots.splice(i,1);
       else o.l=clear;
     }
@@ -104,7 +105,7 @@ const transit = window.adanaTransit = (() => {
     }
     const ahead=d+b.offset;
     if(ahead<-.5)return '';
-    const speed=(12+Math.min(10,dist/140))*(boost>0?1.65:1);
+    const speed = runSpeed(dist, boost > 0, course.version);
     if(Math.abs(x-b.miniLane)<.52 && ahead/speed<.59)return '↑ Şimdi zıpla!';
     return b.name+' · '+['Sol','Orta','Sağ'][b.miniLane+1]+' şeritte zıpla ↑';
   }

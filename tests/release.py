@@ -74,7 +74,9 @@ class Release(unittest.TestCase):
         self.call('name',name='Deneme')
         self.wallet(0,['hero4','scarf'])
         self.assertEqual(self.call('hero',hero=4)['coins'],0)
-        run=self.call('start')['run']
+        start=self.call('start')
+        self.assertEqual(start['version'],4)
+        run=start['run']
         self.call('live',run=run,dist=2,hero=4,lane=0,height=0)
         data=dict(run=run,dist=30,coins=16,bonus=1,trace=[[0,0,0,0,0],[10,150,0,0,0],[21,300,0,0,0]])
         with self.assertRaises(ValueError): self.call('finish',**dict(data,dist=5000))
@@ -85,7 +87,13 @@ class Release(unittest.TestCase):
             self.assertEqual(result['xp'],3)
             self.assertNotIn('goals',result)
         for i in range(2):self.assertEqual(self.call('equip',hero=4,item='scarf')['coins'],17)
-        self.assertEqual(self.call('start',race=run)['ghost']['hero'],4)
+        replay=self.call('start',race=run)
+        self.assertEqual(replay['ghost']['hero'],4)
+        self.assertEqual((replay['version'],replay['seed']),(4,start['seed']))
+        if not pg:
+            with self.db:
+                self.db.execute('UPDATE races SET version=3 WHERE run=?',(run,))
+            self.assertEqual(self.call('start',race=run)['version'],3)
         with self.assertRaises(ValueError):self.call('challenge')
     def test_leaders(self):
         own=self.key

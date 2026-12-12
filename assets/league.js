@@ -1,6 +1,6 @@
 let lowQuality = localStorage.getItem('adana.low') === 'yes';
 
-let runVersion = 3,
+let runVersion = courseVersion,
   runSeed,
   ghost,
   ghostIndex = 0;

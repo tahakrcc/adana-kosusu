@@ -1,0 +1,62 @@
+const fs = require('node:fs');
+const vm = require('node:vm');
+const assert = require('node:assert/strict');
+const source = ['transit-v2', 'transit', 'course'].map(name =>
+  fs.readFileSync(__dirname + '/../assets/' + name + '.js', 'utf8')).join('\n');
+const { newCourse, runSpeed, courseVersion } = vm.runInNewContext(
+  source + '\n({newCourse, runSpeed, courseVersion})',
+  {window: {}, foods: ['kebap', 'şalgam', 'şırdan', 'bici', 'muzlu süt']},
+);
+assert.equal(courseVersion, 4);
+assert.equal(runSpeed(0, false, 4), 12);
+let previous = 0;
+for (const distance of [0,100,320,640,1000,1400,2000,3000,5000,10000,50000]) {
+  const speed = runSpeed(distance, false, 4);
+  const boost = runSpeed(distance, true, 4);
+  assert(speed > previous && speed < boost && boost <= 38);
+  previous = speed;
+  for (const version of [1,2,3]) {
+    const old = 12 + Math.min(10, distance / 140);
+    assert.equal(runSpeed(distance, false, version), old);
+    assert.equal(runSpeed(distance, true, version), old * 1.65);
+  }
+}
+const seeds = 400, blocks = 20;
+const counts = Array(blocks).fill(0);
+for (let n = 1; n <= seeds; n++) {
+  const seed = Math.imul(n, 2654435761) >>> 0;
+  const track = newCourse(seed), items = [], old = [];
+  track.extend(271, items);
+  newCourse(seed, 3).extend(271, old);
+  assert.deepEqual(items, old);
+  for (let b = 0; b < blocks; b++) {
+    const base = 320*b;
+    track.extend(base + 271, items);
+    const selection = (n+b)%2;
+    track.routes[b+1] = track.exits[b][selection];
+    track.takeExit(b, selection);
+    const obstacles = items.filter(o => o.obstacle);
+    counts[b] += obstacles.length;
+    for (const item of items) {
+      assert([-1,0,1].includes(item.l));
+      assert(item.position >= base && item.position < base + 320);
+    }
+    const bus = track.stops[b];
+    if (bus) {
+      const [coach, van] = bus.vehicles;
+      assert(obstacles.every(o => o.position < coach.start-27 || o.position > van.end+27));
+    }
+    for (const obstacle of obstacles) {
+      assert(obstacle.position < base+213);
+      // Even at full boost a 24 m window must have a lane passable without a jump.
+      const window = obstacles.filter(o => o.position >= obstacle.position && o.position < obstacle.position+24);
+      assert(new Set(window.map(o => o.l)).size < 3, JSON.stringify({seed,b,window}));
+    }
+    items.length = 0;
+  }
+}
+const mean = (a,b) => counts.slice(a,b).reduce((x,y)=>x+y,0)/(b-a)/seeds;
+assert(mean(1,4) > mean(0,1));
+assert(mean(6,10) > mean(1,4));
+assert(mean(15,20) > mean(6,10));
+console.log(seeds*blocks, 'blocks with an open lane, average barriers:', [mean(0,1),mean(1,4),mean(6,10),mean(15,20)].map(x=>x.toFixed(2)));

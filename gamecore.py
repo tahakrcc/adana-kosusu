@@ -126,14 +126,14 @@ def handle_game(route, db, key, d):
         if not named: raise ValueError("Önce oyuncu adını gir.")
         recent=db.execute("SELECT COUNT(*) FROM runs WHERE player=? AND started>?",(key,now-60)).fetchone()[0]
         if recent>=30: raise ValueError("Lütfen biraz bekle.")
-        version=3
+        version=4
         seed=secrets.randbits(31) + (2**31 if d.get("intro") else 0)
         ghost=None
         if d.get("race"):
             if not isinstance(d["race"],str) or not re.fullmatch("[a-f0-9]{32}",d["race"]):
                 raise ValueError("Geçersiz yarış bağlantısı.")
             ref=db.execute("""SELECT r.seed,r.hero,r.trace,p.name,r.turns,r.version FROM races r JOIN runs u ON u.id=r.run
-                JOIN players p ON p.id=u.player WHERE r.run=? AND r.version IN (1,2,3) AND u.done=1""",(d["race"],)).fetchone()
+                JOIN players p ON p.id=u.player WHERE r.run=? AND r.version IN (1,2,3,4) AND u.done=1""",(d["race"],)).fetchone()
             if not ref or not ref[2]:
                 raise ValueError("Yarış kaydı bulunamadı.")
             seed,hero,trace,name,turns,version=ref

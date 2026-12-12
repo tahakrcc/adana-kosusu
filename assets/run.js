@@ -156,7 +156,7 @@ function hit(o) {
 }
 function stepRun(dt) {
   age += dt;
-  const dz = dt * (12 + Math.min(10, dist / 140)) * (boost > 0 ? 1.65 : 1);
+  const dz = dt * runSpeed(dist, boost > 0, course.version);
   dist += dz;
   x += (lane - x) * Math.min(1, dt * 15);
   jump = Math.max(0, jump - dt);

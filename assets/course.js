@@ -34,7 +34,16 @@ function randomStream(seed) {
     return state / 4294967296;
   };
 }
-function newCourse(seed = crypto.getRandomValues(new Uint32Array(1))[0],version=3) {
+const courseVersion = 4;
+function difficulty(distance) {
+  return distance / (distance + 1000);
+}
+function runSpeed(distance, boosted, version) {
+  // Shared by movement and the dolmuş jump cue. Replays keep their original pace.
+  const base = version >= 4 ? 12 + 20 * difficulty(distance) : 12 + Math.min(10, distance / 140);
+  return boosted ? Math.min(38, base * 1.65) : base;
+}
+function newCourse(seed = crypto.getRandomValues(new Uint32Array(1))[0], version = courseVersion) {
   const rng = randomStream(seed),
     curve = randomStream(seed ^ 0xaf621bbe);
   const pick = (values) => values[Math.floor(rng() * values.length)];
@@ -82,11 +91,22 @@ function newCourse(seed = crypto.getRandomValues(new Uint32Array(1))[0],version=
     else if (kind === 'derby') {
       for (let i = 0; i < 9; i++) put('coin', side, at + 2 * i);
     }
-    for (let p = base + (block === 0 ? range(102, 114) : range(10, 30)); p < base + 213; p += range(29, 46)) {
+    // Keep the opening block and the fork clear of extra hazards.
+    const level = version >= 4 ? difficulty(base) : 0;
+    const first = block === 0 ? range(102, 114) : range(10, 30);
+    const eventEnd = at + (level ? 40 : 30);
+    const gap = () => range(29 - 5 * level, 46 - 16 * level);
+    for (let p = base + first; p < base + 213; p += gap()) {
       if (block === 0 && p < 132) continue;
-      if (p > at - 62 && p < at + 30 && ['melon', 'dance', 'convoy'].includes(kind)) continue;
+      if (p > at - 62 && p < eventEnd && ['melon', 'dance', 'convoy'].includes(kind)) continue;
       if (slots.some((o) => Math.abs(o.position - p) < 5)) continue;
-      put(pick(barriers), pick(lanes), p, true);
+      const type = pick(barriers), occupied = pick(lanes);
+      put(type, occupied, p, true);
+      if (level && rng() < 0.62 * level) {
+        // A second obstacle can always be jumped or ducked. One lane stays open.
+        const extra = pick(lanes.filter(l => l !== occupied));
+        put(pick(['kasa', 'tente', 'demirBank', 'adanaBank']), extra, p, true);
+      }
     }
     function free(a, b) {
       return lanes.filter((l) => !slots.some((o) => o.l === l && o.position >= a - 3 && o.position <= b + 3));
@@ -158,7 +178,7 @@ function newCourse(seed = crypto.getRandomValues(new Uint32Array(1))[0],version=
     if(bus?.slots){
       const zone=routes[index+1], slots=bus.slots;
       delete bus.slots;
-      traffic.arrange(slots,bus,zone);
+      traffic.arrange(slots, bus, zone, version);
       if(!traffic.available(bus,zone))stops[index+1]=null;
       // Reveal the block after the fork, including all rows in the lookahead.
       rows.push(...slots.sort((a,b)=>a.position-b.position));
@@ -170,7 +190,7 @@ function newCourse(seed = crypto.getRandomValues(new Uint32Array(1))[0],version=
     const from = previous ? previous.from + previous.offset : 0;
     bends.splice(insert, 0, { start, end: start + 68, from, offset: 0, turn: selection === 1 ? 12 : -12 });
   }
-  return { seed, stops, bends, shows, exits, routes, extend, takeExit };
+  return { seed, version, stops, bends, shows, exits, routes, extend, takeExit };
 }
 function extendCourse() {
   course.extend(dist, objects);
