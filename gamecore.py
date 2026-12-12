@@ -1,0 +1,181 @@
+"""Shared rules for the local game and the Vercel API."""
+import json
+import math
+import re
+import secrets
+import time
+import unicodedata
+
+SHOP = {"scarf": 12, "pack": 30, "demir": 50, "adanaspor": 50}
+SPECIAL = {"cap01":0, "flowers":1, "samovar":2, "wings":3, "pepper":4}
+SHOP.update(cap01=30, flowers=24, samovar=35, wings=40, pepper=30)
+HEROES = {0: 0, 1: 40, 2: 70, 3: 120, 4: 0}
+RANKS = ("Çaylak", "Mahalle Çocuğu", "Delikanlı", "Mahalle Abisi", "Adana Efsanesi")
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS players(
+ id TEXT PRIMARY KEY,name TEXT NOT NULL,coins INTEGER DEFAULT 0,best INTEGER DEFAULT 0,
+ owned TEXT DEFAULT '[]',equipped TEXT DEFAULT '',xp INTEGER DEFAULT 0,named INTEGER DEFAULT 0,
+ hero INTEGER DEFAULT 0,jersey TEXT DEFAULT '');
+CREATE TABLE IF NOT EXISTS outfits(player TEXT,hero INTEGER,accessory TEXT,jersey TEXT,PRIMARY KEY(player,hero));
+CREATE TABLE IF NOT EXISTS races(run TEXT PRIMARY KEY,seed BIGINT,hero INTEGER,trace TEXT,version INTEGER DEFAULT 1,
+ distance INTEGER DEFAULT 0,turns TEXT DEFAULT '[]');
+CREATE TABLE IF NOT EXISTS runs(id TEXT PRIMARY KEY,player TEXT,started DOUBLE PRECISION,done INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS locations(player TEXT PRIMARY KEY,zone INTEGER,height DOUBLE PRECISION DEFAULT 0);
+CREATE TABLE IF NOT EXISTS presence(player TEXT PRIMARY KEY,run TEXT,updated DOUBLE PRECISION,distance DOUBLE PRECISION,lane DOUBLE PRECISION,hero INTEGER);
+CREATE INDEX IF NOT EXISTS players_top ON players(best DESC,name,id) WHERE best>0 AND named=1;
+CREATE INDEX IF NOT EXISTS nearby ON presence(updated,distance);
+CREATE INDEX IF NOT EXISTS runs_player ON runs(player,started);
+"""
+
+def identity(value):
+    if not re.fullmatch(r'Bearer [a-f0-9]{64}',value):
+        raise ValueError('Oyuncu kimliği eksik.')
+    return value[7:]
+
+def ranking(db,key):
+    # The private player identifier never leaves the server.
+    rows = list(db.execute("""SELECT name,best,id=? AS mine FROM players
+            WHERE best>0 AND named=1 ORDER BY best DESC,name,id LIMIT 50""",(key,)))
+    scores = [dict(place=i,name=n,best=b,me=bool(m)) for i,(n,b,m) in enumerate(rows,1)]
+    if len(rows)==50 and not any(r['me'] for r in scores):
+        n,b=db.execute("SELECT name,best FROM players WHERE id=?",(key,)).fetchone()
+        if b>0:
+            pos=db.execute("""SELECT count(*)+1 FROM players WHERE named=1 AND best>0 AND
+                (best>? OR (best=? AND (name<? OR (name=? AND id<?))))""",(b,b,n,n,key)).fetchone()[0]
+            scores.append(dict(place=pos,name=n,best=b,me=True))
+    return scores
+
+def profile(db, key):
+    name, coins, best, owned, equipped, named, hero, jersey, xp = db.execute(
+        "SELECT name, coins, best, owned, equipped, named, hero, jersey, xp FROM players WHERE id=?", (key,)).fetchone()
+    outfits = [dict(equipped=equipped, jersey=jersey) for _ in HEROES]
+    for i, acc, kit in db.execute("SELECT hero,accessory,jersey FROM outfits WHERE player=?", (key,)):
+        outfits[i] = dict(equipped=acc, jersey=kit)
+    equipped, jersey = outfits[hero]["equipped"], outfits[hero]["jersey"]
+    return dict(outfits=outfits, xp=xp, rank=RANKS[min(4,xp//1000)], name=name, coins=coins, best=best, owned=json.loads(owned), equipped=equipped, jersey=jersey, prices=SHOP, named=bool(named), hero=hero, heroPrices=HEROES)
+
+def trace_json(trace, distance):
+    if not isinstance(trace,list) or len(trace)>1800:
+        raise ValueError("Geçersiz yarış kaydı.")
+    last_time = last_pos = -1
+    for sample in trace:
+        if not isinstance(sample,list) or len(sample) not in (5,6) or not all(type(n) is int for n in sample):
+            raise ValueError("Geçersiz yarış noktası.")
+        t,pos,lane,jump,slide = sample[:5]
+        if len(sample)==6 and not 0<=sample[5]<=300: raise ValueError("Geçersiz yükseklik.")
+        if not (last_time<=t<=max(4000,distance*2) and last_pos<=pos<=distance*10+10 and abs(lane)<=100 and 0<=jump<=78 and 0<=slide<=80):
+            raise ValueError("Geçersiz yarış konumu.")
+        last_time,last_pos=t,pos
+    return json.dumps(trace,separators=(",",":"))
+
+def handle_game(route, db, key, d):
+    if not isinstance(d,dict): raise ValueError("Geçersiz istek.")
+    now = time.time()
+    if route == "/api/profile":
+        db.execute("INSERT INTO players(id,name) VALUES(?,?) ON CONFLICT(id) DO NOTHING",(key,"Koşucu "+key[:5].upper()))
+        return profile(db,key)
+    lock = " FOR UPDATE" if getattr(db,"postgres",False) and route!="/api/leaderboard" else ""
+    if not db.execute("SELECT 1 FROM players WHERE id=?"+lock,(key,)).fetchone():
+        raise ValueError("Oyuncu bulunamadı.")
+    if route == "/api/name":
+        if not isinstance(d["name"],str): raise ValueError("Geçersiz ad.")
+        name=' '.join(unicodedata.normalize("NFC",d["name"]).split())
+        if not any(c.isalnum() for c in name) or any(unicodedata.category(c) in ("Cc","Cf","Cs") for c in name):
+            raise ValueError("Adında harf veya rakam kullan.")
+        if not 1<=len(name)<=24: raise ValueError("İsim 1–24 karakter olmalı.")
+        db.execute("UPDATE players SET named=1,name=? WHERE id=?",(name,key))
+    elif route == "/api/leaderboard":
+        return ranking(db,key)
+    elif route == "/api/equip":
+        item=d["item"]; p=profile(db,key)
+        if not isinstance(item,str) or (item and item not in SHOP): raise ValueError("Aksesuar bulunamadı.")
+        if d.get("hero",p["hero"])!=p["hero"] or SPECIAL.get(item,p["hero"])!=p["hero"]:
+            raise ValueError("Önce bu koşucuyu seç.")
+        if item and item not in p["owned"]:
+            price=SHOP[item]
+            if p["coins"]<price: raise ValueError("Bakiye yetersiz.")
+            db.execute("UPDATE players SET coins=coins-?,owned=? WHERE id=?",(price,json.dumps(p["owned"]+[item]),key))
+        column="jersey" if item in ("demir","adanaspor") or (not item and d.get("slot")=="jersey") else "equipped"
+        outfit=p["outfits"][p["hero"]]
+        outfit[column]=item
+        db.execute("INSERT INTO outfits VALUES(?,?,?,?) ON CONFLICT(player,hero) DO UPDATE SET accessory=excluded.accessory,jersey=excluded.jersey",
+                   (key,p["hero"],outfit["equipped"],outfit["jersey"]))
+    elif route == "/api/hero":
+        hero=d["hero"]; p=profile(db,key)
+        if type(hero) is not int or hero not in HEROES: raise ValueError("Karakter bulunamadı.")
+        unlock=f"hero{hero}"
+        if hero and unlock not in p["owned"]:
+            price=HEROES[hero]
+            if p["coins"]<price: raise ValueError("Bakiye yetersiz.")
+            db.execute("UPDATE players SET coins=coins-?,owned=? WHERE id=?",(price,json.dumps(p["owned"]+[unlock]),key))
+        db.execute("UPDATE players SET hero=? WHERE id=?",(hero,key))
+    elif route == "/api/start":
+        named,active_hero=db.execute("SELECT named,hero FROM players WHERE id=?", (key,)).fetchone()
+        if not named: raise ValueError("Önce oyuncu adını gir.")
+        recent=db.execute("SELECT COUNT(*) FROM runs WHERE player=? AND started>?",(key,now-60)).fetchone()[0]
+        if recent>=30: raise ValueError("Lütfen biraz bekle.")
+        version=3
+        seed=secrets.randbits(31) + (2**31 if d.get("intro") else 0)
+        ghost=None
+        if d.get("race"):
+            if not isinstance(d["race"],str) or not re.fullmatch("[a-f0-9]{32}",d["race"]):
+                raise ValueError("Geçersiz yarış bağlantısı.")
+            ref=db.execute("""SELECT r.seed,r.hero,r.trace,p.name,r.turns,r.version FROM races r JOIN runs u ON u.id=r.run
+                JOIN players p ON p.id=u.player WHERE r.run=? AND r.version IN (1,2,3) AND u.done=1""",(d["race"],)).fetchone()
+            if not ref or not ref[2]:
+                raise ValueError("Yarış kaydı bulunamadı.")
+            seed,hero,trace,name,turns,version=ref
+            ghost=dict(hero=hero,trace=json.loads(trace),name=name,turns=json.loads(turns))
+        run=secrets.token_hex(16)
+        db.execute("INSERT INTO races(run,seed,hero,version) VALUES(?,?,?,?)",
+                   (run,seed,active_hero,version))
+        db.execute("INSERT INTO runs(id,player,started) VALUES(?,?,?)",(run,key,now))
+        return {"run":run,"version":version,"seed":seed,"ghost":ghost,"hero":active_hero}
+    elif route in ("/api/finish","/api/live"):
+        run=d["run"]
+        if not isinstance(run,str) or not re.fullmatch("[a-f0-9]{32}",run):raise ValueError("Geçersiz koşu.")
+        row=db.execute("SELECT started,done FROM runs WHERE id=? AND player=?",(run,key)).fetchone()
+        if not row: raise ValueError("Koşu bulunamadı.")
+        if row[1]: return profile(db,key) if route.endswith("finish") else []
+        dist=float(d["dist"])
+        if not math.isfinite(dist) or not 0<=dist<=(now-row[0]+3)*39: raise ValueError("Geçersiz mesafe.")
+        if route.endswith("finish"):
+            coins=int(d["coins"])
+            if not 0<=coins<=dist/1.7+2: raise ValueError("Geçersiz para sayısı.")
+            bonus=int(d.get("bonus",0))
+            if not 0<=bonus<=coins*2+coins//10+6*(int(dist)//320+1):
+                raise ValueError("Geçersiz kombo ödülü.")
+            trace=trace_json(d.get("trace",[]),int(dist))
+            samples=d.get("trace",[])
+            if dist>25:
+                if not samples or samples[0][1]>25 or samples[-1][0]>10*(now-row[0]+3):
+                    raise ValueError("Eksik koşu kaydı.")
+                for a,b in zip(samples,samples[1:]):
+                    if b[1]-a[1]>39*(b[0]-a[0]+1)+5:
+                        raise ValueError("Geçersiz hız.")
+                if dist*10-samples[-1][1]>max(150,dist*.024):
+                    raise ValueError("Eksik koşu kaydı.")
+            turns=d.get("turns",[])
+            if not isinstance(turns,list) or len(turns)>int(dist)//320+1 or any(t not in (0,1) for t in turns):
+                raise ValueError("Geçersiz rota.")
+            db.execute("UPDATE races SET trace=?,turns=?,distance=? WHERE run=?",(trace,json.dumps(turns),int(dist),run))
+            db.execute("UPDATE players SET coins=coins+?,best=CASE WHEN best<? THEN ? ELSE best END,xp=xp+? WHERE id=?",
+                    (coins+bonus,int(dist),int(dist),int(dist)//10,key))
+            db.execute("UPDATE runs SET done=1 WHERE id=?",(run,))
+            db.execute("DELETE FROM presence WHERE player=? AND run=?",(key,run))
+        else:
+            lane=float(d["lane"]);hero=int(d["hero"])
+            active=db.execute("SELECT hero FROM races WHERE run=?", (run,)).fetchone()
+            if not -1<=lane<=1 or hero != (active[0] if active else profile(db,key)["hero"]): raise ValueError("Geçersiz konum.")
+            db.execute("INSERT INTO presence VALUES(?,?,?,?,?,?) ON CONFLICT(player) DO UPDATE SET run=excluded.run,updated=excluded.updated,distance=excluded.distance,lane=excluded.lane,hero=excluded.hero",(key,run,now,dist,lane,hero))
+            zone=int(d.get("zone",0))
+            height=float(d.get("height",0))
+            if not 0<=zone<=7 or not 0<=height<=3: raise ValueError("Geçersiz yükseklik.")
+            db.execute("INSERT INTO locations(player,zone,height) VALUES(?,?,?) ON CONFLICT(player) DO UPDATE SET zone=excluded.zone,height=excluded.height",(key,zone,height))
+            return [dict(id=r,name=n,dist=x,lane=l,hero=h,jersey=j,height=y) for r,n,x,l,h,j,y in db.execute(
+                "SELECT q.run,p.name,q.distance,q.lane,q.hero,COALESCE(o.jersey,p.jersey),l.height FROM presence q JOIN players p ON p.id=q.player LEFT JOIN outfits o ON o.player=q.player AND o.hero=q.hero JOIN locations l ON l.player=q.player WHERE l.zone=? AND q.player<>? AND q.updated>? AND q.distance BETWEEN ? AND ? ORDER BY abs(q.distance-?) LIMIT 6",
+                (zone,key,now-4,dist-12,dist+76,dist))]
+    else: raise ValueError("Bilinmeyen işlem.")
+    return profile(db,key)
+

@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="tr">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>Adana Koşusu · Koleksiyon</title>
+  <link rel="icon" href="01.svg" />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #071c28;
+      color: #fff3d9;
+      font:
+        700 16px system-ui,
+        sans-serif;
+      min-height: 100svh;
+      display: grid;
+      place-items: center;
+    }
+    main {
+      max-width: 940px;
+      width: 100%;
+      padding: clamp(14px, 3vw, 36px);
+      text-align: center;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    header strong {
+      font-weight: 1000;
+      letter-spacing: -0.5px;
+      font-size: clamp(16px, 3vw, 22px);
+      transform: skew(-8deg);
+      color: #ffca60;
+    }
+    header span {
+      font-size: 12px;
+      color: #bee7d9;
+      letter-spacing: 2.2px;
+    }
+    a,
+    button {
+      color: inherit;
+      text-decoration: none;
+      background: #1c3844;
+      font: inherit;
+      border: 1px solid #46636a;
+      cursor: pointer;
+    }
+    a {
+      padding: 10px 17px;
+      border-radius: 24px;
+      font-size: 14px;
+    }
+    figure {
+      margin: 15px 0;
+      position: relative;
+      background: radial-gradient(ellipse at 50% 40%, #397a79, #123c46 56%, #0b2632 100%);
+      border: 1px solid #416367;
+      border-radius: 26px;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      height: clamp(245px, 52svh, 530px);
+      width: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+    canvas:active {
+      cursor: grabbing;
+    }
+    figure:before {
+      content: '';
+      position: absolute;
+      width: min(68%, 37svh);
+      aspect-ratio: 1;
+      top: 40%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      border: 1px solid #ffdd8940;
+      box-shadow:
+        0 0 0 8px #8ee1d809,
+        inset 0 0 70px #a8feff10;
+      border-radius: 100%;
+      pointer-events: none;
+    }
+    figure:after {
+      content: '';
+      position: absolute;
+      left: 23%;
+      right: 23%;
+      top: 75%;
+      height: 7%;
+      pointer-events: none;
+      background: radial-gradient(ellipse, #00121ebd, transparent 65%);
+      transform: translateY(-50%);
+      filter: blur(5px);
+    }
+    figcaption {
+      padding: 0 10px 23px;
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(28px, 5vw, 50px);
+      font-weight: 950;
+      letter-spacing: -0.04em;
+    }
+    p {
+      font-size: 15px;
+      color: #c2e8e1;
+      margin: 7px 0 0;
+    }
+    nav {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    button {
+      border-radius: 15px;
+      display: flex;
+      align-items: center;
+      padding: 6px 13px 6px 5px;
+      gap: 1px;
+      font-size: 14px;
+    }
+    button img {
+      height: 52px;
+      width: 52px;
+      object-fit: contain;
+    }
+    button:hover,
+    a:hover {
+      border-color: #f9df8d;
+    }
+    button[aria-pressed='true'] {
+      background: #ffcc62;
+      border-color: #ffedb2;
+      color: #142d39;
+      box-shadow: 0 3px #b96928;
+    }
+    small {
+      display: block;
+      color: #94babb;
+      font-size: 13px;
+      margin: 18px auto 0;
+    }
+    @media (max-width: 795px) {
+      nav {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 4px;
+      }
+      button {
+        flex-direction: column;
+        justify-content: center;
+        font-size: clamp(10px, 2.84vw, 14px);
+        border-radius: 11px;
+        padding: 5px 0 8px;
+      }
+      button img {
+        width: 100%;
+        height: 48px;
+      }
+      header span {
+        display: none;
+      }
+      p {
+        font-size: 14px;
+      }
+    }
+    @media(max-width:795px){main:not(.lines) canvas{height:clamp(230px,43svh,460px)} main:not(.lines) button{flex-direction:row;font-size:12px} main:not(.lines) button img{width:37px;height:41px}}
+    main.lines nav {
+      display: flex;
+      flex-wrap: nowrap;
+    }
+    main.lines nav button {
+      min-width: 19%;
+      padding: 6px 12px;
+    }
+    main.lines canvas {
+      height: clamp(240px, 46svh, 500px);
+    }
+    @media (max-width: 795px) {
+      main.lines nav button {
+        flex: 1;
+        padding: 5px 1px 9px;
+        font-size: clamp(10px, 3vw, 13px);
+      }
+    }
+    .tour figure:before,.tour figure:after { display:none }
+    .tour figure {background:#102d36}
+    .tour figcaption {padding:14px}
+    .tour h1 {font-size:clamp(20px,4vw,30px)}
+    .tour nav button {justify-content:center;padding:11px 8px;font-size:14px}
+    .tour canvas {background: url('seyhan.jpg') center 56% /cover}
+  </style>
+  <main id="sofra">
+    <header>
+      <strong>ADANA KOŞUSU</strong><span>KOLEKSİYON</span
+      ><a href="../adana-kosusu.html?v=seyhan23">Oyuna dön →</a>
+    </header>
+    <figure>
+      <canvas aria-label="Döndürülebilir 3D model"></canvas>
+      <figcaption aria-live="polite">
+        <h1>Yükleniyor…</h1>
+        <p></p>
+      </figcaption>
+    </figure>
+    <nav aria-label="Koleksiyon"></nav>
+    <small>Çevirmek için modeli sürükle.</small>
+  </main>
+  <script src="transit.js?v=seyhan23" defer></script>
+  <script src="world.js?v=seyhan23d" defer></script>
+</html>

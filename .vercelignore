@@ -1,0 +1,16 @@
+.game-data/
+*.zip
+*.mp4
+.vercel/
+generated_images/
+art/
+tests/
+KOR.html
+*.md
+server.py
+.env*
+public/
+**/__pycache__/
+*.sqlite*
+*.db
+node_modules/

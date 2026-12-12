@@ -1,0 +1,15 @@
+.game-data/
+.vercel/
+*.zip
+*.mp4
+generated_images/
+.env*
+public/
+__pycache__/
+*.sqlite*
+*.db
+node_modules/
+.DS_Store
+/KOR.html
+/Adana-Duraklar.md
+/Adana-Kosusu-Plan.md
