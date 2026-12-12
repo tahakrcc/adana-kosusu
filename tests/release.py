@@ -5,7 +5,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import server, gamecore
 pg='--pg' in sys.argv
 if pg:
-    from api.game import app
+    from api.game import app, pool
     assert os.getenv("ADANA_TEST_DB")=="temporary"
     sys.argv.remove('--pg')
 
@@ -31,10 +31,47 @@ class Release(unittest.TestCase):
         if status[0].startswith('4'):raise ValueError(result['error'])
         self.assertTrue(status[0].startswith('2'),result)
         return result
+    def wallet(self, coins, owned=()):
+        # Fixture for a pre-existing save, only in the disposable test databases.
+        args=(coins,json.dumps(owned),self.key)
+        if pg:
+            import hashlib
+            with pool().connection() as db:
+                db.execute("UPDATE players SET coins=%s,owned=%s WHERE id=%s",
+                           (coins,args[1],hashlib.sha256(self.key.encode()).hexdigest()))
+        else:
+            with self.db:
+                self.db.execute("UPDATE players SET coins=?,owned=? WHERE id=?",args)
+    def test_prices(self):
+        p=self.call('profile')
+        self.assertEqual({int(i):v for i,v in p['heroPrices'].items()},
+                         {0:0,1:200,2:350,3:700,4:500})
+        self.assertEqual(p['prices'],dict(scarf=50,pack=120,demir=200,adanaspor=200,
+                         cap01=100,flowers=100,samovar=140,wings=180,pepper=150))
+        self.assertEqual(self.call('hero',hero=0)['coins'],0)
+        for hero,cost in gamecore.HEROES.items():
+            if cost==0:continue
+            self.wallet(cost-1)
+            with self.assertRaisesRegex(ValueError,'Bakiye'):self.call('hero',hero=hero,price=cost)
+            self.wallet(cost)
+            with self.assertRaisesRegex(ValueError,'Fiyat'):self.call('hero',hero=hero)
+            self.assertEqual(self.call('profile')['coins'],cost)
+            self.assertEqual(self.call('hero',hero=hero,price=cost)['coins'],0)
+            self.call('hero',hero=0)
+            self.assertEqual(self.call('hero',hero=hero,price=0)['hero'],hero)
+            self.call('hero',hero=0)
+        self.wallet(50)
+        with self.assertRaisesRegex(ValueError,'Fiyat'): self.call('equip',item='scarf',price=12)
+        with self.assertRaisesRegex(ValueError,'Bakiye'): self.call('equip',item='pack',price=120)
+        self.assertEqual(self.call('profile')['coins'],50)
+        self.assertEqual(self.call('equip',item='scarf',price=50)['coins'],0)
+        self.call('equip',item='')
+        self.assertEqual(self.call('equip',item='scarf',price=0)['equipped'],'scarf')
     def test_flow(self):
         self.assertFalse(self.call('profile')['named'])
         with self.assertRaises(ValueError):self.call('start')
         self.call('name',name='Deneme')
+        self.wallet(0,['hero4','scarf'])
         self.assertEqual(self.call('hero',hero=4)['coins'],0)
         run=self.call('start')['run']
         self.call('live',run=run,dist=2,hero=4,lane=0,height=0)
@@ -46,7 +83,7 @@ class Release(unittest.TestCase):
             self.assertEqual(result['coins'],17)
             self.assertEqual(result['xp'],3)
             self.assertNotIn('goals',result)
-        for i in range(2):self.assertEqual(self.call('equip',hero=4,item='scarf')['coins'],5)
+        for i in range(2):self.assertEqual(self.call('equip',hero=4,item='scarf')['coins'],17)
         self.assertEqual(self.call('start',race=run)['ghost']['hero'],4)
         with self.assertRaises(ValueError):self.call('challenge')
     def test_leaders(self):

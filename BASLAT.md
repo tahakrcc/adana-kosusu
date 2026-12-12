@@ -25,7 +25,7 @@ Liderlik her oyuncunun en uzun koşusunu listeler. Eşit mesafelerde ad, ardınd
 
 ## Karakter atölyesi
 
-Mağazada karakteri sürükleyerek döndür, ayrıntıları görmek için **Yakınlaş** düğmesini kullan. Bir ürün seçmek yalnızca önizlemeyi değiştirir. Formayı bir aksesuarla birlikte giyebilirsin. Fiyatlar ve envanter kimlikleri önceki sürümle aynıdır.
+Mağazada karakteri sürükleyerek döndür, ayrıntıları görmek için **Yakınlaş** düğmesini kullan. Bir ürün seçmek yalnızca önizlemeyi değiştirir. Formayı bir aksesuarla birlikte giyebilirsin. Fiyatlar `gamecore.py` içindeki `SHOP_TL` ve `HERO_TL` tablolarında lira olarak düzenlenir. Sunucu her 1 ₺ için iki adet 50 kuruş sayar. Daha önce açılan karakterleri seçmek ve satın alınan eşyaları tekrar giymek ücretsizdir.
 
 Blender'da **Dosya → İçe Aktar → glTF 2.0** ile `art/raw/Adana-Atolye.glb` dosyasını aç. Beş karakter yan yana, kendilerine özel aksesuarlarla görünür. İsteğe bağlı `art/tailor/blender.py` betiği bu sahneyi yeni bir Blender oturumunda koleksiyonlara ayırıp kaydetmek içindir. Betik sahneyi sıfırlar. Açık bir çalışma içinde çalıştırma.
 

@@ -6,10 +6,15 @@ import secrets
 import time
 import unicodedata
 
-SHOP = {"scarf": 12, "pack": 30, "demir": 50, "adanaspor": 50}
+# Listed in lira. Wallet balances and API prices use 50-kuruş coins.
+SHOP_TL = {
+    "scarf": 25, "pack": 60, "demir": 100, "adanaspor": 100,
+    "cap01": 50, "flowers": 50, "samovar": 70, "wings": 90, "pepper": 75,
+}
+HERO_TL = {0: 0, 1: 100, 2: 175, 3: 350, 4: 250}
+SHOP = {item: tl * 2 for item, tl in SHOP_TL.items()}
+HEROES = {hero: tl * 2 for hero, tl in HERO_TL.items()}
 SPECIAL = {"cap01":0, "flowers":1, "samovar":2, "wings":3, "pepper":4}
-SHOP.update(cap01=30, flowers=24, samovar=35, wings=40, pepper=30)
-HEROES = {0: 0, 1: 40, 2: 70, 3: 120, 4: 0}
 RANKS = ("Çaylak", "Mahalle Çocuğu", "Delikanlı", "Mahalle Abisi", "Adana Efsanesi")
 
 SCHEMA = """
@@ -69,6 +74,17 @@ def trace_json(trace, distance):
         last_time,last_pos=t,pos
     return json.dumps(trace,separators=(",",":"))
 
+def purchase(db, key, player, unlock, price, quoted):
+    if unlock in player["owned"]:
+        return
+    # An older tab may still show the former price or a free character.
+    if type(quoted) is not int or quoted != price:
+        raise ValueError("Fiyat değişti. Sayfayı yenile.")
+    if player["coins"] < price:
+        raise ValueError("Bakiye yetersiz.")
+    db.execute("UPDATE players SET coins=coins-?,owned=? WHERE id=?",
+               (price, json.dumps(player["owned"] + [unlock]), key))
+
 def handle_game(route, db, key, d):
     if not isinstance(d,dict): raise ValueError("Geçersiz istek.")
     now = time.time()
@@ -92,10 +108,8 @@ def handle_game(route, db, key, d):
         if not isinstance(item,str) or (item and item not in SHOP): raise ValueError("Aksesuar bulunamadı.")
         if d.get("hero",p["hero"])!=p["hero"] or SPECIAL.get(item,p["hero"])!=p["hero"]:
             raise ValueError("Önce bu koşucuyu seç.")
-        if item and item not in p["owned"]:
-            price=SHOP[item]
-            if p["coins"]<price: raise ValueError("Bakiye yetersiz.")
-            db.execute("UPDATE players SET coins=coins-?,owned=? WHERE id=?",(price,json.dumps(p["owned"]+[item]),key))
+        if item:
+            purchase(db, key, p, item, SHOP[item], d.get("price"))
         column="jersey" if item in ("demir","adanaspor") or (not item and d.get("slot")=="jersey") else "equipped"
         outfit=p["outfits"][p["hero"]]
         outfit[column]=item
@@ -104,11 +118,8 @@ def handle_game(route, db, key, d):
     elif route == "/api/hero":
         hero=d["hero"]; p=profile(db,key)
         if type(hero) is not int or hero not in HEROES: raise ValueError("Karakter bulunamadı.")
-        unlock=f"hero{hero}"
-        if hero and unlock not in p["owned"]:
-            price=HEROES[hero]
-            if p["coins"]<price: raise ValueError("Bakiye yetersiz.")
-            db.execute("UPDATE players SET coins=coins-?,owned=? WHERE id=?",(price,json.dumps(p["owned"]+[unlock]),key))
+        if HEROES[hero]:
+            purchase(db, key, p, f"hero{hero}", HEROES[hero], d.get("price"))
         db.execute("UPDATE players SET hero=? WHERE id=?",(hero,key))
     elif route == "/api/start":
         named,active_hero=db.execute("SELECT named,hero FROM players WHERE id=?", (key,)).fetchone()

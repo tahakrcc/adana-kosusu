@@ -139,7 +139,8 @@ function shop(
   const actual = player.outfits[hero],
     slot = ['demir', 'adanaspor'].includes(item) ? 'jersey' : 'equipped';
   const active = actual[slot] === item,
-    owned = player.owned.includes(item);
+    owned = player.owned.includes(item),
+    price = owned ? 0 : player.prices[item];
   const state = {
     hero,
     look: showActual ? actual : { ...actual, [slot]: item },
@@ -205,7 +206,7 @@ function shop(
       ? 'Çıkar'
       : owned
         ? 'Giy'
-        : 'Satın al ve giy · ' + currency(player.prices[item]);
+        : 'Satın al ve giy · ' + currency(price);
   const action = button(label, async () => {
     if (different) {
       fittingRoom = null;
@@ -214,14 +215,14 @@ function shop(
       if (body.dataset.view === 'cast') previewCast(hero);
       return;
     }
-    player = await api('equip', { hero, item: active ? '' : item, slot });
+    player = await api('equip', { hero, item: active ? '' : item, slot, price });
     balance();
     if (fittingRoom !== state) return;
     shop(body, hero, item, back, active);
   });
   action.id = 'wear';
-  action.disabled = !different && !owned && player.coins < player.prices[item];
-  if (action.disabled) action.textContent = currency(player.prices[item] - player.coins) + ' eksik';
+  action.disabled = !different && player.coins < price;
+  if (action.disabled) action.textContent = currency(price - player.coins) + ' eksik';
   body.append(action);
 }
 function home() {
@@ -265,7 +266,7 @@ async function page(view) {
     await flushScores();
     if (body.dataset.view !== view) return;
     for (const [i, opt] of Array.from(runner.options).entries()) {
-      const unlocked = i === 0 || i === 4 || player.owned.includes('hero' + i);
+      const price = player.owned.includes('hero' + i) ? 0 : player.heroPrices[i];
       const row = document.createElement('div');
       row.className = 'shopRow';
       const title = document.createElement('button');
@@ -277,16 +278,16 @@ async function page(view) {
       title.setAttribute('aria-pressed', String(castPreview === i));
       title.onclick = () => previewCast(i);
       const action = button(
-        i === player.hero ? 'Seçili' : unlocked ? 'Seç' : currency(player.heroPrices[i]) + ' · Aç',
+        i === player.hero ? 'Seçili' : price === 0 ? 'Seç' : currency(price) + ' · Aç',
         async () => {
-          player = await api('hero', { hero: i });
+          player = await api('hero', { hero: i, price });
           balance();
           runner.selectedIndex = player.hero;
           $('#info').textContent = opt.textContent;
           if (body.dataset.view === 'cast') await page('cast');
         },
       );
-      action.disabled = i === player.hero || (!unlocked && player.coins < player.heroPrices[i]);
+      action.disabled = i === player.hero || player.coins < price;
       row.append(title, action);
       body.append(row);
     }
