@@ -115,7 +115,7 @@ function makeKit(key) {
   return tex;
 }
 
-export function tailor(actors, expression) {
+export function tailor(actors, expression, sour = {value:0}) {
   const cloth = new Map(),
     kits = new Map();
   function material(i, key, arm) {
@@ -131,14 +131,19 @@ export function tailor(actors, expression) {
     if (key && !kits.has(key)) kits.set(key, makeKit(key));
     m.onBeforeCompile = (shader) => {
       shader.uniforms.jaw = expression;
+      shader.uniforms.sour = sour;
       shader.vertexShader =
-        'uniform float jaw; varying float litFace;\n' +
+        'uniform float jaw; uniform float sour; varying float litFace;\n' +
         shader.vertexShader.replace(
           '#include <begin_vertex>',
           `
       #include <begin_vertex>
       float mouth=(1.-smoothstep(.023,.064,abs(position.x)))*(1.-smoothstep(.012,.052,abs(position.y-${lip})));
       transformed.y-=.010*jaw*mouth*smoothstep(.026,.075,position.z);
+      float pinch=sour*mouth*smoothstep(.026,.075,position.z);
+      transformed.x*=1.-.32*pinch;
+      transformed.z+=.014*pinch;
+      transformed.y-=.008*pinch*smoothstep(.012,.045,abs(position.x));
       litFace=smoothstep(${collar},${collar + 0.06},position.y);`,
         );
       shader.fragmentShader =

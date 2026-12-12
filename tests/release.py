@@ -75,10 +75,12 @@ class Release(unittest.TestCase):
         self.wallet(0,['hero4','scarf'])
         self.assertEqual(self.call('hero',hero=4)['coins'],0)
         start=self.call('start')
-        self.assertEqual(start['version'],5)
+        self.assertEqual(start['version'],6)
         run=start['run']
         self.call('live',run=run,dist=2,hero=4,lane=0,height=0)
-        data=dict(run=run,dist=30,coins=16,bonus=1,trace=[[0,0,0,0,0],[10,150,0,0,0],[21,300,0,0,0]])
+        self.call('live',run=run,dist=3,hero=4,lane=0,height=4.55,zone=8)
+        with self.assertRaises(ValueError): self.call('live',run=run,dist=3,hero=4,lane=0,height=7,zone=8)
+        data=dict(run=run,dist=30,coins=16,bonus=1,trace=[[0,0,0,0,0],[10,150,0,0,0,455],[21,300,0,0,0]])
         with self.assertRaises(ValueError): self.call('finish',**dict(data,dist=5000))
         with self.assertRaises(ValueError): self.call('finish',**dict(data,trace=[]))
         for i in range(2):
@@ -89,9 +91,9 @@ class Release(unittest.TestCase):
         for i in range(2):self.assertEqual(self.call('equip',hero=4,item='scarf')['coins'],17)
         replay=self.call('start',race=run)
         self.assertEqual(replay['ghost']['hero'],4)
-        self.assertEqual((replay['version'],replay['seed']),(5,start['seed']))
+        self.assertEqual((replay['version'],replay['seed']),(6,start['seed']))
         if not pg:
-            for version in (1,2,3,4):
+            for version in (1,2,3,4,5):
                 with self.db:
                     self.db.execute('UPDATE races SET version=? WHERE run=?',(version,run))
                 self.assertEqual(self.call('start',race=run)['version'],version)

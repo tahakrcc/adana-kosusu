@@ -1,5 +1,5 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const source=['transit-v2','transit','course','run'].map(f=>fs.readFileSync(__dirname+'/../assets/'+f+'.js','utf8')).join('\n');
+const source=['citrus','transit-v2','transit','course','run'].map(f=>fs.readFileSync(__dirname+'/../assets/'+f+'.js','utf8')).join('\n');
 vm.runInNewContext(source+`
 const foods=['kebap','şalgam','şırdan','bici','muzlu süt'];
 let course,dist,x,lane,ghost,coins,objects,speech,age,fall,mode,boost,jump,spice,slide,shield;

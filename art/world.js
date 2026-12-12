@@ -1,3 +1,4 @@
+import {fruitModels,citrusEffects,grove} from './citrus.js';
 import {city,stones,streetBends,tour,riverTexture} from './seyhan.js';
 import {makeNeighbors} from './neighborhood.js';
 import {motion} from './motion.js';
@@ -115,17 +116,17 @@ async function init() {
    }
    return {r,limbs,torso,elbows:[-1,1].map(side=>r.getObjectByName('elbow'+side+'_'+index))};
  });
- const expression={value:0};
- const dress=tailor(actors,expression);
- const horizons=['seyhan','kazancilar','buyuk-saat','buyuk-saat','kazancilar','seyhan','kazancilar','seyhan'].map((name,i)=>{
+ const expression={value:0}, sour={value:0};
+ const dress=tailor(actors,expression,sour);
+ const horizons=['seyhan','kazancilar','buyuk-saat','buyuk-saat','kazancilar','seyhan','kazancilar','seyhan','seyhan'].map((name,i)=>{
    const layer=document.createElement('div');layer.className='horizon';
    layer.style.backgroundImage='none';
    layer.dataset.src='url("assets/'+name+'.jpg")';
-   layer.style.filter=['','','','brightness(.52) hue-rotate(212deg)','saturate(.83)','hue-rotate(-12deg)','saturate(1.4)','saturate(.96)'][i];
-   layer.style.backgroundPositionX=['50%','50%','50%','90%','8%','10%','90%','94%'][i];
+   layer.style.filter=['','','','brightness(.52) hue-rotate(212deg)','saturate(.83)','hue-rotate(-12deg)','saturate(1.4)','saturate(.96)','saturate(1.15) hue-rotate(11deg)'][i];
+   layer.style.backgroundPositionX=['50%','50%','50%','90%','8%','10%','90%','94%','78%'][i];
    display.before(layer);return layer;
  });
- const fogPalette=[0xf6cfa6,0xe8ad87,0xc1a0ae,0x625079,0xf5bf89,0xe9a066,0xffbf8e,0xffd9b6].map(c=>new T.Color(c));
+ const fogPalette=[0xf6cfa6,0xe8ad87,0xc1a0ae,0x625079,0xf5bf89,0xe9a066,0xffbf8e,0xffd9b6,0xffda93].map(c=>new T.Color(c));
  const smooth=(a,b,x)=>T.MathUtils.smoothstep(x,a,b);
  const coolKey=new T.Color(0x8dbdff),coolRim=new T.Color(0xff447a);
  const cameraTarget=new T.Vector3();
@@ -228,10 +229,14 @@ async function init() {
  catalog.adanaBank=parkBench('ADANASPOR','#d96526','#f8f1dd');
  Object.assign(catalog,{kasa:crate,tente:awning,araba:cart,'şalgam':catalog.salgam,'şırdan':catalog.sirdan});
  chase.add(shadow,...actors.map(actor=>actor.r));
+ const fruit=fruitModels();
+ Object.assign(catalog,fruit);
+ const drawCitrus=citrusEffects(chase,fruit);
+ const farms=grove({segments,tree,put,signboard,crate});
  const drawEffects=makePickupEffects(chase);
  const drawStreet=buildStreet({scene,chase,actors,shadow,material,signboard,box,texture,catalog});
  const balloon=document.querySelector("#quip"),head=new T.Vector3();
- const treats={'muzlu süt':[1.82,.39],kebap:[1.48,.36],'şalgam':[1.79,.32],'şırdan':[1.74,.42],bici:[1.78,.55],coin:[1,.67]};
+ const treats={limon:[1,.56],portakal:[1.08,.76],mandalina:[1,.81],'muzlu süt':[1.82,.39],kebap:[1.48,.36],'şalgam':[1.79,.32],'şırdan':[1.74,.42],bici:[1.78,.55],coin:[1,.67]};
  const pools=new Map();let width=0,height=0;
  const coinMeshes=new WeakMap(),pickupPoint=new T.Vector3(),hud=document.querySelector('#money');
  window.flyCoin=o=>{
@@ -266,6 +271,7 @@ async function init() {
  const ratio=Math.min(devicePixelRatio,s.lowQuality?1:1.6,Math.sqrt((s.lowQuality?1100000:2600000)/(s.w*s.h)));
  if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
  if(width!==s.w||height!==s.h){width=s.w;height=s.h;renderer.setSize(width,height,false);cam.aspect=width/height;cam.updateProjectionMatrix()}
+ sour.value=s.run.lemon?smooth(2.7,3.42,s.run.lemon):0;
  expression.value=s.speaking?Math.max(0,Math.sin(s.time*22)+.38*Math.sin(s.time*33)):0;
  if(s.intro&&s.intro.t<.72){renderCast(renderer,{...s,preview:s.id},lobbyPanel,false);return}
  if(!s.intro&&Number.isInteger(s.preview)&&s.preview>=0){
@@ -322,7 +328,8 @@ async function init() {
    segment.scale.z=1/Math.cos(segment.rotation.y);
    const alongRoad=Math.max(0,s.dist-segment.position.z);
    const zone=zoneAt(alongRoad+.001);
-   const hasShops=![0,5,7].includes(zone) && !(s.run.bus&&Math.abs(alongRoad-s.run.bus.at+11)<9);
+   farms[i].visible=zone===8;
+   const hasShops=![0,5,7,8].includes(zone) && !(s.run.bus&&Math.abs(alongRoad-s.run.bus.at+11)<9);
    const onBridge=zone===0&&alongRoad%320>=86&&alongRoad%320<222;
    if(!onBridge){
      const forward=-segment.position.z;
@@ -363,7 +370,7 @@ async function init() {
    if(sign.visible)placeOnRoad(sign,ahead,i%2?4.35:-4.35);
  });
  const kioskAhead=68-s.dist%320;
- kiosk.visible=district!==7&&!s.run.bus&&kioskAhead>-14&&kioskAhead<100;kiosk.rotation.y=.18;
+ kiosk.visible=district!==8&&district!==7&&!s.run.bus&&kioskAhead>-14&&kioskAhead<100;kiosk.rotation.y=.18;
  placeOnRoad(kiosk,kioskAhead,-6.18);
  drawStreet(s,placeOnRoad,district,stackedPanel.matches);
  drawNeighbors(s,placeOnRoad,district,kiosk);
@@ -429,7 +436,7 @@ async function init() {
        contact.position.z=.33*scale*Math.sin(model.rotation.y);
      }
    }else model.rotation.y=o.obstacle?0:o.k==='bilet'?.38*Math.sin(t*3):t*.85;
-   contact.visible=o.scatter===undefined;
+   contact.visible=!o.sky&&o.scatter===undefined;
    if(o.scatter!==undefined){
      const a=o.scatter;
      root.position.x+=(o.l<0?-1:1)*11*a;
@@ -438,11 +445,12 @@ async function init() {
    if(o.k==='coin')coinMeshes.set(o,model);
  }
  pools.forEach(p=>p.meshes.slice(p.used).forEach(entry=>entry.root.visible=false));
- const lift=s.run.deck+Math.sin(Math.PI*s.jump/.78)*1.72;
+ const lift=s.run.deck+s.run.air+Math.sin(Math.PI*s.jump/.78)*1.72;
  const crouch=smooth(0,.18,.8-s.slide)*smooth(0,.24,s.slide);
  animate(s,menu,lift,crouch);
  const actor=actors[s.id].r;wearSignature(actor,s.equipped);dress(actor,s.jersey||'');
- drawEffects(s,lift,crouch);shadow.position.x=s.x*1.75;shadow.position.z=actor.position.z-.4*smooth(.44,1.36,s.fall);shadow.position.y=.024+(s.run.boarded?(s.run.bus?.legacy?s.run.deck:s.transit.miniRoof):0);
+ drawCitrus(s,lift);
+ drawEffects(s,lift,crouch);shadow.position.x=s.x*1.75;shadow.position.z=actor.position.z-.4*smooth(.44,1.36,s.fall);shadow.position.y=.024+(s.run.boarded?(s.run.overBus?.k==='otobüs'?s.transit.roof:s.run.bus?.legacy?s.run.deck:s.transit.miniRoof):0);
  if(menu){
    cam.fov=47;cam.updateProjectionMatrix();frameLobby();
  }else{
@@ -451,8 +459,9 @@ async function init() {
    const cut=s.intro?1-smooth(.72,1,s.intro.t):0;
    const caught=s.reducedMotion?0:smooth(.12,1.47,s.fall);
    const zoom=Math.max(cut,caught),focus=s.x*1.75;
-   cam.position.set(T.MathUtils.lerp(s.x*.2,focus+cut*1.5,zoom),T.MathUtils.lerp(5.15+s.run.cameraY,1.55+.48*caught,zoom),T.MathUtils.lerp(portrait?10.3:9,4.23+1.08*caught,zoom));
-   cam.lookAt(chase.localToWorld(cameraTarget.set(T.MathUtils.lerp(s.x*.09,focus,zoom),T.MathUtils.lerp(1.38+s.run.cameraY*.83,1.07,zoom),T.MathUtils.lerp(-8.2,caught,zoom))));
+   const cameraLift=s.run.cameraY+s.run.air*(s.run.flight?.96:.33);
+   cam.position.set(T.MathUtils.lerp(s.x*.2,focus+cut*1.5,zoom),T.MathUtils.lerp(5.15+cameraLift,1.55+.48*caught,zoom),T.MathUtils.lerp(portrait?10.3:9,4.23+1.08*caught,zoom));
+   cam.lookAt(chase.localToWorld(cameraTarget.set(T.MathUtils.lerp(s.x*.09,focus,zoom),T.MathUtils.lerp(1.38+cameraLift*.83,1.07,zoom),T.MathUtils.lerp(-8.2,caught,zoom))));
  }
  renderer.render(scene,cam);
  if(balloon.textContent){

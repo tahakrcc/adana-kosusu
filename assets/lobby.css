@@ -1214,3 +1214,23 @@ section:has([data-view='shop']) {
 @media(max-height:500px) { #access::before { display:none } }
 
 #installHint { display:block; background:none; margin:12px auto 0; padding:8px; font-size:14px; color:#ffda75 }
+
+#fruitBar,#vitamin {
+  position:absolute;left:50%;transform:translateX(-50%);z-index:2;
+  width:max-content;max-width:96%;text-align:center;pointer-events:none;
+}
+#fruitBar {
+  top:calc(var(--safe) + 109px);padding:6px 12px;border-radius:15px;
+  font:800 clamp(12px,2vw,15px)/1.4 system-ui;color:#fff2ba;
+  background:#12373bea;white-space:pre-wrap;box-shadow:0 2px #091f28;
+}
+#vitamin {
+  top:34%;color:#fff694;font:italic 1000 clamp(23px,5vw,48px)/1 system-ui;
+  text-shadow:0 3px #e55317,0 6px #19303a,-2px 0 #19303a,2px 0 #19303a;
+  animation:vitamin-pop .4s ease-out;
+}
+#fruitBar:empty, main:not([data-state=run]) :is(#fruitBar,#vitamin) {display:none}
+@keyframes vitamin-pop {from{transform:translateX(-50%) scale(.6) rotate(-6deg)}70%{transform:translateX(-50%) scale(1.09)}}
+@media(prefers-reduced-motion:reduce){#vitamin{animation:none}}
+@media(max-width:460px){#zone{font-size:11px;padding-inline:7px}header{gap:3px}header>*{flex-shrink:0}#zone{flex-shrink:1;text-align:center}}
+@media(max-height:540px){#fruitBar{top:auto;bottom:5%;left:2%;transform:none;font-size:11px;max-width:42%}}

@@ -6,7 +6,7 @@ const unit = new T.BoxGeometry(),
   orb = new T.IcosahedronGeometry(1, 0);
 const plaster = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.89, flatShading: true });
 // Bake static details into one buffer per reusable building or bridge span.
-function batch() {
+export function batch() {
   const positions = [],
     colors = [],
     indices = [],

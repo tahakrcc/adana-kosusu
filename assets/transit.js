@@ -51,6 +51,8 @@ const transit = window.adanaTransit = (() => {
     run.bus=bus;
     if(bus?.legacy)return legacyTransit.ride(dt);
     if(bus&&!bus.rang&&dist>=bus.at-54){bus.rang=true;gameSound.ding()}
+    if (run.flight) return;
+    if (run.overBus && dist > run.overBus.end) run.overBus = null;
     const wasOn=run.boarded;
     run.boarded=false;
     const arc=Math.sin(Math.PI*jump/.78)*1.72;
@@ -58,6 +60,15 @@ const transit = window.adanaTransit = (() => {
     if(bus)for(const v of bus.vehicles){
       if(dist<v.start-.48 || dist>v.end)continue;
       const mini=v.k==='dolmuş';
+      const top=mini ? miniRoof : roof;
+      if (Math.abs(x-v.l)<.52 && (run.overBus===v || (run.second && run.air+arc >= top))) {
+        // At low speed the second arc can end before the rear bumper.
+        run.overBus = v;
+        run.boarded = true;
+        run.deck = Math.max(0, top - arc - run.air);
+        run.dropSpeed = 0;
+        break;
+      }
       // Use the instant of crossing, not the last position of a slow frame.
       const over=Math.max(0,dist-v.start+.48);
       const crossing=over<dz;
@@ -89,15 +100,18 @@ const transit = window.adanaTransit = (() => {
       run.dropSpeed+=dt*31;
       run.deck=Math.max(0,run.deck-run.dropSpeed*dt);
     }
-    run.cameraY+=((run.boarded?miniRoof:run.deck)-run.cameraY)*Math.min(1,dt*7);
+    run.cameraY+=((run.boarded&&!run.overBus?miniRoof:run.deck)-run.cameraY)*Math.min(1,dt*7);
   }
   function message(){
     const b=run.bus;
     if(!b)return '';
     if(b.legacy)return legacyTransit.message();
+    if (run.flight || run.overBus) return '';
     const d=b.at-dist;
     if(d>54)return '';
     if(d>-.48){
+      if (run.tangerine && Math.abs(x-b.lane)<.52 && d/groundSpeed()<.84)
+        return '↑↑ Çift zıpla!';
       const warning=Math.abs(x-b.lane)<.52
         ? ['Sağa kaç →','Şerit değiştir','← Sola kaç']
         : ['Sol şerit kapalı','Orta şerit kapalı','Sağ şerit kapalı'];
@@ -105,7 +119,7 @@ const transit = window.adanaTransit = (() => {
     }
     const ahead=d+b.offset;
     if(ahead<-.5)return '';
-    const speed = runSpeed(dist, boost > 0, course.version);
+    const speed = groundSpeed();
     if(Math.abs(x-b.miniLane)<.52 && ahead/speed<.59)return '↑ Şimdi zıpla!';
     return b.name+' · '+['Sol','Orta','Sağ'][b.miniLane+1]+' şeritte zıpla ↑';
   }

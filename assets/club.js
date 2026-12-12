@@ -434,7 +434,7 @@ setInterval(async () => {
       run: id,
       dist,
       lane: x,
-      height: run.deck,
+      height: run.deck + run.air,
       hero: runner.selectedIndex,
       zone: course.routes[Math.floor(dist / 320)],
     });

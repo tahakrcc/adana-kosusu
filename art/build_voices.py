@@ -21,5 +21,5 @@ async def main():
                 except Exception as err:
                     print(i,k,str(err)[:150],flush=True)
                     await asyncio.sleep(1+n*2)
-    await asyncio.gather(*(make(i,k,t) for k in range(22) for i,tbl in enumerate(lines) for t in [tbl[k]]))
+    await asyncio.gather(*(make(i,k,t) for k in range(len(lines[0])) for i,tbl in enumerate(lines) for t in [tbl[k]]))
 asyncio.run(main())

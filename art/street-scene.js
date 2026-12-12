@@ -205,13 +205,19 @@ export function buildStreet({ scene, chase, actors, shadow, material, signboard,
   solid(boat, new T.ConeGeometry(0.86, 1.73, 3), '#fff0cc', 0, 1.2, 0, 1, 1, 0.23);
   const flags = new T.Group();
   scene.add(flags);
+  for(const side of [-1,1]) box(flags,side*4.12,3.58,0,.075,7.16,.075,'#725834');
+  const rope = new T.CatmullRomCurve3(Array.from({length:19},(_,i)=>{
+    const x = (i-9)*4.12/9;
+    return new T.Vector3(x,6.13+x*x*.052,0);
+  }));
+  solid(flags,new T.TubeGeometry(rope,24,.017,4),'#68452a',0,0,0,1,1,1);
   for (let j = -8; j <= 8; j++) {
     const flag = solid(
       flags,
       new T.ConeGeometry(0.27, 0.59, 3),
       ['#f65935', '#fcc642', '#28969b'][(j + 9) % 3],
       j * 0.48,
-      3.72 + j * j * 0.012,
+      5.84 + j * j * 0.012,
       0,
       1,
       1,
@@ -278,7 +284,7 @@ export function buildStreet({ scene, chase, actors, shadow, material, signboard,
       place(truck, show.at + 3 - s.dist, show.side * 2.23);
       bed.rotation.x = 0.44 * T.MathUtils.smoothstep(s.dist, show.at - 56, show.at - 22);
     }
-    petals.visible = zone === 6 && !s.reducedMotion && !s.lowQuality;
+    petals.visible = (zone === 6 || zone === 8) && !s.reducedMotion && !s.lowQuality;
     if (petals.visible) {
       for (let i = 0; i < petals.count; i++) {
         flake.position.set(
@@ -292,7 +298,7 @@ export function buildStreet({ scene, chase, actors, shadow, material, signboard,
       }
       petals.instanceMatrix.needsUpdate = true;
     }
-    flags.visible = zone === 6 || show?.kind === 'derby';
+    flags.visible = !s.run.flight && (zone === 6 || zone === 8 || show?.kind === 'derby');
     flags.rotation.y = 0;
     place(flags, 34 - (s.dist % 42), 0);
     lights.visible = zone === 3;

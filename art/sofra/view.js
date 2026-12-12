@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { fruitModels } from '../citrus.js';
 import { fleet } from '../fleet.js';
 export async function showcase(loader, url) {
   const lines = new URLSearchParams(location.search).has('hatlar');
@@ -35,6 +36,9 @@ export async function showcase(loader, url) {
         ['sirdan', 'Şırdan', '6 saniye boyunca yakındaki kuruşları çeker.', 0.31, -0.11],
         ['bici', 'Bici bici', 'Buz kalkanı seni bir çarpışmadan korur.', 0.22, -0.14],
         ['muzluSut','Muzlu süt','Kazım Büfe’den cüzdanına 1 ₺ eklenir.',.16,-.16],
+        ['limon','Limon','4 saniye boyunca %35 yavaşlarsın.',.14,-.23],
+        ['portakal','Portakal','6 saniye uç, havadaki 50 kuruşları topla.',.18,-.25],
+        ['mandalina','Mandalina','10 saniye boyunca havada tekrar zıplayabilirsin.',.25,-.26],
         ['coin', '50 kuruş', 'İki tane topla, cüzdanına 1 ₺ ekle.', 0.08, -0.26],
       ];
   const el = document.querySelector('canvas'),
@@ -44,6 +48,7 @@ export async function showcase(loader, url) {
   scene.add(holder);
   let item = 0,
     drag = null;
+  const fruit = lines ? {} : fruitModels();
   const models = list.map(([id]) => {
     if (lines) {
       const { model, options } = makeBus(id === 'Cemalpaşa');
@@ -52,7 +57,7 @@ export async function showcase(loader, url) {
       model.position.copy(box.getCenter(new T.Vector3())).negate();
       return model;
     }
-    const model = gltf.scene.getObjectByName(id);
+    const model = fruit[id] || gltf.scene.getObjectByName(id);
     model.position.set(0, 0, 0);
     const b = new T.Box3().setFromObject(model, true),
       size = b.getSize(new T.Vector3());

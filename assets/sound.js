@@ -67,13 +67,13 @@ const gameSound=(()=>{
    if(nextBeat>ctx.currentTime+.09)return;
    mix();
    const position=beat%9;
-   const pitch=220*Math.pow(2,(tune[beat%tune.length]+[0,5,0,-5,3,-2,5,2][zone])/12);
+   const pitch=220*Math.pow(2,(tune[beat%tune.length]+[0,5,0,-5,3,-2,5,2,7][zone])/12);
    if(position===0||position===4||position===6)tone(nextBeat,128,.48,.22,'sine',47);
    if(position===2||position===8)tone(nextBeat,820,.095,.074,'triangle',320);
    if(beat%36<27||position%2===0){
      tone(nextBeat,pitch,.28,.48);tone(nextBeat,pitch*2.006,.08,.21);
    }
-   nextBeat+=zone===6?.155:.184;beat++;
+   nextBeat += (zone===6 || zone===8) ? .155 : .184;beat++;
  }
  let ctx,master,bank,loading,enabled=gameStorage.getItem('adana.sound')!=='off';
  let speech=null;

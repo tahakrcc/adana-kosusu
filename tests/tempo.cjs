@@ -1,13 +1,13 @@
 const fs = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
-const source = ['transit-v2', 'transit', 'course'].map(name =>
+const source = ['citrus','transit-v2', 'transit', 'course'].map(name =>
   fs.readFileSync(__dirname + '/../assets/' + name + '.js', 'utf8')).join('\n');
 const { newCourse, runSpeed, courseVersion } = vm.runInNewContext(
   source + '\n({newCourse, runSpeed, courseVersion})',
   {window: {}, foods: ['kebap', 'şalgam', 'şırdan', 'bici', 'muzlu süt']},
 );
-assert.equal(courseVersion, 5);
+assert.equal(courseVersion, 6);
 assert.equal(runSpeed(0, false), 12);
 assert.equal(runSpeed(600, false), 24);
 assert.equal(runSpeed(1000, false), 27);
@@ -36,7 +36,7 @@ for (let n = 1; n <= seeds; n++) {
   const track = newCourse(seed), items = [], old = [];
   track.extend(271, items);
   newCourse(seed, 3).extend(271, old);
-  assert.deepEqual(items, old);
+  assert.deepEqual(items.filter(o => !["limon","mandalina","portakal"].includes(o.k)), old);
   for (let b = 0; b < blocks; b++) {
     const base = 320*b;
     track.extend(base + 271, items);

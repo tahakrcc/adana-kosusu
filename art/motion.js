@@ -32,7 +32,9 @@ export function motion({actors,box,material,catalog}){
    const [freq,reach,drive,lean,sway,kick,fold,twist]=styles[i];
    const entry=s.intro?ease(s.intro.t,.72,1):1;
    const phase=s.intro?entry*9.42478:s.time*freq;
-   const flying=Math.sin(Math.PI*s.jump/.78);
+   const glide=s.run.flight?ease(s.run.air,0,3):0;
+   const sour=s.run.lemon&&!s.reducedMotion?ease(s.run.lemon,2.75,3.6):0;
+   const flying=Math.max(glide,Math.sin(Math.PI*s.jump/.78));
    const stride=menu||s.fall?0:Math.sin(phase)*(1-flying)*(1-crouch);
    const caught=ease(s.fall,.68,1.44),gag=s.run.gag||0;
    const flail=Math.sin(s.fall*9+i);
@@ -42,6 +44,8 @@ export function motion({actors,box,material,catalog}){
    r.position.set(s.x*1.75,0,0);
    torso.rotation.set(menu?.016*Math.sin(s.time*1.7):lean+.055*Math.abs(stride)+(.38+lean)*crouch+.14*flying,
       stride*(.095+sway)+twist*crouch,menu?.014*Math.sin(s.time*1.76):sway*stride);
+   torso.rotation.x+=.35*glide+.24*sour;
+   torso.rotation.z+=sour*.085*Math.sin(s.time*21);
    terlik.visible=!menu;terlik.rotation.x=.63*stride+flail*caught;
    for(const ant of feelers)ant.rotation.x=.024*stride;
    token.visible=i===0&&caught>.2&&gag===0;
@@ -63,6 +67,13 @@ export function motion({actors,box,material,catalog}){
      elbows[j].rotation.set(menu?-.06:-.72-.19*step-.46*crouch-(i===2?.24:0),0,sign*-.055);
      hip.rotation.set(-step*reach-(menu?0:.13)-flying*(j?kick:.22)-crouch*(fold+(j?-.14:.11)),0,sign*(crouch*.19+flying*.07));
      knee.rotation.x=menu?0:.19+.78*Math.max(0,step)+crouch*(j?2.07:2.17)+flying*(j?.96:1.31);
+     if(glide){
+       arm.rotation.z=mix(arm.rotation.z,sign*1.24,glide);
+       arm.rotation.x=mix(arm.rotation.x,-.18,glide);
+       elbows[j].rotation.x=mix(elbows[j].rotation.x,-.28,glide);
+       hip.rotation.x=mix(hip.rotation.x,.14+sign*.09,glide);
+       knee.rotation.x=mix(knee.rotation.x,.45+sign*.15,glide);
+     }
      let wave=0;
      if(s.fall){
        wave=[.36,.63,.22,.94,.53][i]*flail;

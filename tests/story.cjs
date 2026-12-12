@@ -14,8 +14,8 @@ const {story,castLines}=state;
 const advance=n=>{for(let i=0;i<n;i++)story.tick(.02)};
 for(let i=0;i<5;i++){
   const table=castLines[i];
-  assert.equal(table.length,22);
-  assert.equal(new Set(table).size,22);
+  assert.equal(table.length,25);
+  assert.equal(new Set(table).size,25);
   for(let j=0;j<table.length;j++){
     const sound=i===3&&j===0?'lululu.wav':'rol-'+i+'-'+j+'.mp3';
     assert(fs.statSync(__dirname+'/../assets/'+sound).size>1500,sound);
@@ -40,4 +40,4 @@ for(let i=0;i<5;i++){
 state.reducedMotion=true;story.reset(0);assert.equal(state.mode,'run');
 state.reducedMotion=false;state.challenge=true;story.reset(0);assert.equal(state.mode,'run');
 state.challenge=false;story.launch(3,true);story.finishIntro();assert.equal(state.mode,'menu');
-console.log('5 intro timelines, short replay, background freeze, 110 voice assets, 15 reactions, skip and replay OK');
+console.log('5 intro timelines, short replay, background freeze, 125 voice assets, 15 reactions, skip and replay OK');

@@ -6,7 +6,7 @@ const code = read('art/seyhan.js');
 const bend = code
   .slice(code.indexOf('export function streetBends'), code.indexOf('export function riverTexture'))
   .replace('export ', '');
-const source = ['transit-v2', 'transit', 'course'].map((n) => read('assets/' + n + '.js')).join('\n');
+const source = ['citrus','transit-v2', 'transit', 'course'].map((n) => read('assets/' + n + '.js')).join('\n');
 const { newCourse, streetBends } = vm.runInNewContext(source + '\n' + bend + '\n({newCourse,streetBends})', {
   window: {},
   foods: ['kebap', 'şalgam', 'şırdan', 'bici', 'muzlu süt'],

@@ -8,6 +8,7 @@ const zones = [
   'Baraj Yolu',
   'Portakal Çiçeği',
   'Optimum AVM',
+  'Narenciye Bahçeleri',
 ];
 const lanes = [-1, 0, 1];
 const barriers = ['kasa', 'tente', 'araba', 'demirBank', 'adanaBank'];
@@ -34,7 +35,7 @@ function randomStream(seed) {
     return state / 4294967296;
   };
 }
-const courseVersion = 5;
+const courseVersion = 6;
 function difficulty(distance) {
   return distance / (distance + 1000);
 }
@@ -54,6 +55,7 @@ function newCourse(seed = crypto.getRandomValues(new Uint32Array(1))[0], version
   const range = (a, b) => a + rng() * (b - a);
   const traffic=version===2?legacyTransit:transit;
   const stops=[], candidates=version===1?[1,2,3,4,5,6]:[1,2,3,4,5,6,7];
+  if (version >= 6) candidates.push(8);
   const rows = [],
     bends = [],
     routes = [0],
@@ -68,7 +70,7 @@ function newCourse(seed = crypto.getRandomValues(new Uint32Array(1))[0], version
   while (bag.length) order.push(bag.splice(Math.floor(rng() * bag.length), 1)[0]);
   function buildBlock() {
     const base = block * 320;
-    const left = block === 0 ? 1 : pick(candidates.filter((i) => i !== routes[block]));
+    const left = block === 0 ? 1 : version >= 6 && block === 1 ? 8 : pick(candidates.filter((i) => i !== routes[block]));
     const right =
       block === 0 ? (version===1?2:7) : pick([0,...candidates].filter((i) => i !== left && i !== routes[block]));
     exits.push([left, right]);
@@ -138,6 +140,7 @@ function newCourse(seed = crypto.getRandomValues(new Uint32Array(1))[0], version
       }
       start = end + range(6, 16);
     }
+    if(version>=6 && block===0) scatterFruit(slots, seed, block, 0);
     if(version>=2 && block>0){
       const bus=traffic.plan(seed,block);
       // Never reuse the gameplay RNG for a branch-specific layout.
@@ -184,6 +187,7 @@ function newCourse(seed = crypto.getRandomValues(new Uint32Array(1))[0], version
       delete bus.slots;
       traffic.arrange(slots, bus, zone, version);
       if(!traffic.available(bus,zone))stops[index+1]=null;
+      if (version >= 6) scatterFruit(slots, seed, index+1, zone, stops[index+1]);
       // Reveal the block after the fork, including all rows in the lookahead.
       rows.push(...slots.sort((a,b)=>a.position-b.position));
     }
@@ -202,6 +206,8 @@ function extendCourse() {
 function newRun() {
   return {
     clock: 0,
+    lemon:0, flight:0, tangerine:0, vitamin:0, air:0, second:0,
+    fruitTimes:[-Infinity,-Infinity,-Infinity],
     deck:0, cameraY:0, dropSpeed:0, boarded:false, roofLeap:false, bus:null,
     close: 1.45,
     follow: 0,
@@ -291,7 +297,7 @@ function updateRun(dt) {
       Math.round(x * 100),
       Math.round(jump * 100),
       Math.round(slide * 100),
-      Math.round(run.deck * 100),
+      Math.round((run.deck + run.air) * 100),
     ]);
     run.nextSample += run.sampleStep;
   }

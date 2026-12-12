@@ -74,7 +74,7 @@ def trace_json(trace, distance):
         if not isinstance(sample,list) or len(sample) not in (5,6) or not all(type(n) is int for n in sample):
             raise ValueError("Geçersiz yarış noktası.")
         t,pos,lane,jump,slide = sample[:5]
-        if len(sample)==6 and not 0<=sample[5]<=300: raise ValueError("Geçersiz yükseklik.")
+        if len(sample)==6 and not 0<=sample[5]<=600: raise ValueError("Geçersiz yükseklik.")
         if not (last_time<=t<=max(4000,distance*2) and last_pos<=pos<=distance*10+10 and abs(lane)<=100 and 0<=jump<=78 and 0<=slide<=80):
             raise ValueError("Geçersiz yarış konumu.")
         last_time,last_pos=t,pos
@@ -186,14 +186,14 @@ def handle_game(route, db, key, d):
         if not named: raise ValueError("Önce oyuncu adını gir.")
         recent=db.execute("SELECT COUNT(*) FROM runs WHERE player=? AND started>?",(key,now-60)).fetchone()[0]
         if recent>=30: raise ValueError("Lütfen biraz bekle.")
-        version=5
+        version=6
         seed=secrets.randbits(31) + (2**31 if d.get("intro") else 0)
         ghost=None
         if d.get("race"):
             if not isinstance(d["race"],str) or not re.fullmatch("[a-f0-9]{32}",d["race"]):
                 raise ValueError("Geçersiz yarış bağlantısı.")
             ref=db.execute("""SELECT r.seed,r.hero,r.trace,p.name,r.turns,r.version FROM races r JOIN runs u ON u.id=r.run
-                JOIN players p ON p.id=u.player WHERE r.run=? AND r.version IN (1,2,3,4,5) AND u.done=1""",(d["race"],)).fetchone()
+                JOIN players p ON p.id=u.player WHERE r.run=? AND r.version IN (1,2,3,4,5,6) AND u.done=1""",(d["race"],)).fetchone()
             if not ref or not ref[2]:
                 raise ValueError("Yarış kaydı bulunamadı.")
             seed,hero,trace,name,turns,version=ref
@@ -242,7 +242,7 @@ def handle_game(route, db, key, d):
             db.execute("INSERT INTO presence VALUES(?,?,?,?,?,?) ON CONFLICT(player) DO UPDATE SET run=excluded.run,updated=excluded.updated,distance=excluded.distance,lane=excluded.lane,hero=excluded.hero",(key,run,now,dist,lane,hero))
             zone=int(d.get("zone",0))
             height=float(d.get("height",0))
-            if not 0<=zone<=7 or not 0<=height<=3: raise ValueError("Geçersiz yükseklik.")
+            if not 0<=zone<=8 or not 0<=height<=6: raise ValueError("Geçersiz yükseklik.")
             db.execute("INSERT INTO locations(player,zone,height) VALUES(?,?,?) ON CONFLICT(player) DO UPDATE SET zone=excluded.zone,height=excluded.height",(key,zone,height))
             return [dict(id=r,name=n,dist=x,lane=l,hero=h,jersey=j,height=y) for r,n,x,l,h,j,y in db.execute(
                 "SELECT q.run,p.name,q.distance,q.lane,q.hero,COALESCE(o.jersey,p.jersey),l.height FROM presence q JOIN players p ON p.id=q.player LEFT JOIN outfits o ON o.player=q.player AND o.hero=q.hero JOIN locations l ON l.player=q.player WHERE l.zone=? AND q.player<>? AND q.updated>? AND q.distance BETWEEN ? AND ? ORDER BY abs(q.distance-?) LIMIT 6",

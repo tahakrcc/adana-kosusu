@@ -6,6 +6,7 @@ const chaseLines = [
 ];
 const roleNames = ['Kebapçı', 'Şırdancı', 'Teyze', 'Esnaf'];
 function hud() {
+  fruitHud();
   const meters = $('#meters'),
     money = $('#money');
   if (meters.dataset.value !== String(Math.floor(dist))) {
@@ -66,6 +67,7 @@ function crash() {
   gameSound.voice(runner.selectedIndex, line);
 }
 function obstacle(o) {
+  if (run.flight || (run.second && run.air + 1.72*Math.sin(Math.PI*jump/.78) > 2.5)) return;
   const jumping = jump > 0.1 && jump < 0.69;
   const low = ['kasa', 'demirBank', 'adanaBank', 'karpuz'].includes(o.k);
   if ((low && !o.truck && jumping) || (o.k === 'tente' && (slide > 0 || run.small)) || run.grace) return;
@@ -99,11 +101,13 @@ function obstacle(o) {
   crash();
 }
 function hit(o) {
+  if (o.gone || !!o.sky !== !!run.flight) return;
+  if (fruits.includes(o.k)) return collectFruit(o.k);
   if (o.obstacle) {
     obstacle(o);
     return;
   }
-  if(o.deck && !run.boarded)return;
+  if(o.deck && !o.sky && !run.boarded)return;
   if(o.k==='bilet'){
     if(!run.bus?.legacy||jump>.09 && jump<.70){award(6);gameSound.ding();say('Aktarma! +3 ₺')}
     return;
@@ -113,7 +117,7 @@ function hit(o) {
     window.flyCoin?.(o);
     coins++;
     run.collected++;
-    if (run.triple) award(2);
+    if (run.triple || run.vitamin) award(2);
     if (runner.selectedIndex === 0 && run.collected % 10 === 0) award(1);
     gameSound.play('coin', 1 + (coins % 4) * 0.025);
     return;
@@ -160,7 +164,7 @@ function hit(o) {
 }
 function stepRun(dt) {
   age += dt;
-  const dz = dt * runSpeed(dist, boost > 0, course.version);
+  const dz = dt * groundSpeed();
   dist += dz;
   x += (lane - x) * Math.min(1, dt * 15);
   jump = Math.max(0, jump - dt);
@@ -170,6 +174,7 @@ function stepRun(dt) {
   speech -= dt;
   if (speech <= 0) $('#quip').textContent = '';
   if (run.clock > 3.15 && $('#pursuit').textContent) $('#pursuit').textContent = '';
+  tickFruit(dt);
   const beforeTraffic=dist;
   transit.ride(dt,dz);
   if(mode!=='run'){
@@ -183,6 +188,7 @@ function stepRun(dt) {
   gameSound.score(course.routes[Math.floor(dist / 320)]);
   for (const o of objects) {
     o.z -= dz;
+    if (o.gone || !!o.sky !== !!run.flight) continue;
     if (o.scatter !== undefined) {
       o.scatter += dt;
       continue;
@@ -205,6 +211,7 @@ function stepRun(dt) {
   }
   objects = objects.filter((o) => !o.gone && o.z > -12 && !(o.scatter > 1.2));
   extendCourse();
+  skyCoins();
   hud();
 }
 let lastPaint=-100;
