@@ -1255,3 +1255,26 @@ section:has([data-view=races]) .wallet{display:none}
 #sheet .teamCard button{padding:6px 13px;margin-top:6px}
 #sheet .teamCard button:hover{background:#227984}
 #weather.hose{background:radial-gradient(ellipse 55% 40% at 0 60%,#8ae6ff66,transparent),radial-gradient(ellipse 55% 40% at 100% 60%,#8ae6ff66,transparent)}
+#social{display:flex;justify-content:space-evenly;align-items:center;gap:6px;margin:7px auto}
+#social :is(a,button){color:#fff3d4;font:800 13px system-ui;text-decoration:none;background:#123843;border:1px solid #ffffff40;box-shadow:none;border-radius:12px;padding:9px;width:auto;text-align:center;min-height:0}
+main:not([data-state=menu]) #social,main:not([data-state=over]) #cardShare{display:none}
+#pageBody input,#pageBody select,#pageBody textarea{display:block;box-sizing:border-box;max-width:100%;padding:11px;font-size:16px;background:#fff7df;color:#14333e;border:0;border-radius:10px;margin:8px 0}
+#pageBody[data-view=quiz] button,#pageBody[data-view=promo] button{display:block;width:100%;margin:6px 0;padding:10px}
+#driveInfo{position:absolute;top:10%;left:50%;transform:translateX(-50%);background:#0d303dec;color:#ffcf59;padding:10px 20px;z-index:3;border-radius:22px;white-space:nowrap}
+main[data-state=drive] header{display:none}
+#pageBody[data-view=garage] button{margin:5px;padding:10px}
+.turntable{flex-wrap:wrap}
+.districtMap{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;margin:12px auto;max-width:420px}
+.districtMap span{padding:8px 1px;font:bold 11px system-ui;color:#112d38;border-radius:9px;text-align:center}
+#pageBody[data-view=community] button{padding:9px;margin:4px}
+#pageBody label input[type=checkbox]{display:inline;width:18px;height:18px}
+#sheet:has(.rack) #pageTitle{display:none}
+#sheet .rack{max-height:22vh;overflow-y:auto;align-content:start}
+#sheet .rack button{overflow-wrap:anywhere;min-width:0}
+#sheet .rack [data-item=sun] i{background:linear-gradient(125deg,#ffab29,#b42236)}
+#sheet .rack [data-item=gold] i{background:linear-gradient(125deg,#ffec90,#bf7214)}
+#sheet .rack [data-item=night] i{background:linear-gradient(125deg,#59e2c9,#111032)}
+#sheet .rack :is([data-item=gold],[data-item=sun],[data-item=night]) i:after{content:"01";color:white;text-shadow:0 1px 2px #000}
+#pageBody:is([data-view=community],[data-view=quiz],[data-view=garage]){max-height:50dvh;overflow-y:auto;overscroll-behavior:contain}
+section:has([data-view=community]){max-height:82dvh}
+@media(max-width:370px){#sheet .turntable button{padding:5px 4px;font-size:11px}#social :is(a,button){font-size:11px}}

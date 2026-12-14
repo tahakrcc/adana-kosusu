@@ -71,8 +71,12 @@ function crash() {
 function obstacle(o) {
   if (run.flight || (run.second && run.air + 1.72*Math.sin(Math.PI*jump/.78) > 2.5)) return;
   const jumping = jump > 0.1 && jump < 0.69;
-  const low = ['kasa', 'demirBank', 'adanaBank', 'karpuz','bale'].includes(o.k);
+  const low = ['slipper','kasa', 'demirBank', 'adanaBank', 'karpuz','bale'].includes(o.k);
   if ((low && !o.truck && jumping) || (o.k === 'tente' && (slide > 0 || run.small)) || run.grace) return;
+  if(o.k==='rain'){
+    if(!jumping){run.wet=1.6;gameSound.play('drink',.7);say('Ayakkabılar su aldı!')}
+    return
+  }
   if (run.frozen && low) {
     o.scatter = 0;
     gameSound.play('break');
@@ -117,9 +121,10 @@ function hit(o) {
   if (o.k === 'coin') {
     if (o.high && !o.attracted && jump < 0.12) return;
     window.flyCoin?.(o);
+    if(run.event?.kind==='drum' && o.l===run.event.side && Math.abs(o.position-run.event.at)<=18 && (run.rhythm||0)<6){award(1);run.rhythm=(run.rhythm||0)+1;gameSound.event01('beat')}
     coins++;
     run.collected++;
-    if (run.triple || run.vitamin) award(2);
+    if (run.triple || run.vitamin) award(2);else if(run.festival)award(1);
     if (runner.selectedIndex === 0 && run.collected % 10 === 0) award(1);
     gameSound.play('coin', 1 + (coins % 4) * 0.025);
     return;
@@ -165,6 +170,7 @@ function hit(o) {
   window.story?.talk(8+['kebap','şalgam','bici','şırdan','muzlu süt'].indexOf(o.k));
 }
 function stepRun(dt) {
+  run.wet=Math.max(0,(run.wet||0)-dt);
   age += dt;
   const dz = dt * groundSpeed();
   dist += dz;
@@ -229,7 +235,7 @@ function frame(t) {
   lastPaint=t;
   const dt = Math.min(0.05, (t - prev) / 1000);
   prev = t;
-  if (mode === 'intro') story.tick(dt);
+  if(mode==='drive')driveTick(dt);else if (mode === 'intro') story.tick(dt);
   else if (mode === 'run') stepRun(dt * (run.flash && !reducedMotion ? 0.65 : 1));
   else if (mode === 'falling') {
     fall += dt;
@@ -253,10 +259,10 @@ function frame(t) {
       spice,
       shield,
       fall,
-      id: window.story?.clip?.id ?? runner.selectedIndex,
+      id: run.guest?.hero ?? window.story?.clip?.id ?? runner.selectedIndex,
       speaking: gameSound.speaking(),
       preview: castPreview,
-      legend: castPreview>=0 ? previewLegend : player?.legend,
+      legend: run.guest ? "" : castPreview>=0 ? previewLegend : player?.legend,
       champion:run.champion,
       items: objects,
       bends: course.bends,
@@ -286,6 +292,8 @@ function start() {
     run = newRun();
     run.fixed=!!competition.fixed;
     run.champion=competition.champion;
+    run.festival=competition.festival;run.sponsor=competition.sponsor;run.flag=competition.flag;
+    run.guest=competition.guest;
     course = newCourse(runSeed,runVersion);
     window.clips?.reset();
     extendCourse();
@@ -304,6 +312,7 @@ function start() {
     if(competition.code){run.chase=[0,3,3,2,1][runner.selectedIndex];$('#pause').hidden=true}
     else story.reset(runner.selectedIndex);
     if(player.legend && mode==='run')cityPlay.call(player.legend);
+    if(run.festival)say(run.festival+' • 2 kat para!');
   }
 }
 function pause() {

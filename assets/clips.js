@@ -61,6 +61,8 @@ window.clips=(()=>{
       }
       sticker('ADANA KOŞUSU',105,43,'#ffcc41');
       sticker($('#zone').textContent+'  •  '+Math.floor(s.dist)+' m',144,26,'#fff8d4');
+      sticker([player.name,player.district].filter(Boolean).join(' · '),181,23,'#fff8d4');
+      sticker('@adanakosusu',870,24,'#ffce46');
       const say=$('#quip').textContent||$('#warning').textContent;
       if(say)sticker(say,326,26,'#fff8d4');
       sticker(s.fall?'Sıra sende!':'adana-kosusu.vercel.app',829,26,'#ffe277');

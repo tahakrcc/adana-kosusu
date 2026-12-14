@@ -21,7 +21,7 @@ window.cityPlay={
   }
 };
 function showSecrets(body,champions=false){
-  line(body,champions?'Şampiyonlar':'Gizli koşucular','h3');
+
   for(const [slug,v] of Object.entries(specials)){
     if((slug==='efe')!==champions)continue;
     const row=line(body,'','div'),target=player.unlocks[slug];
@@ -38,7 +38,7 @@ function showSecrets(body,champions=false){
       player=await api('legend',{slug});
       runner.selectedIndex=player.hero;balance();
       $('#info').textContent=v.name;
-      if(body.dataset.view==='cast')await page('cast');
+      if($('#pageBody').dataset.view==='cast')await page('cast');
     });
     use.setAttribute('aria-label',v.name+' · '+use.textContent);
     use.disabled=player.best<target||player.legend===slug;
@@ -52,7 +52,7 @@ async function scoreTabs(body,scores,tab='Genel',data){
   const names=['Genel','Günlük','Haftalık','Mahalle'];
   let current;
   async function chooseTab(name){
-    current=name;
+    current=name;body.scrollTop=0;
     Array.from(tabs.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(name===names[i])));
     content.replaceChildren();
     if(name==='Genel')return showLeaders(content,scores);
@@ -69,6 +69,7 @@ async function scoreTabs(body,scores,tab='Genel',data){
       line(content,'Pazartesi günü birinci olan koşucu, bir hafta boyunca şehir panolarında.');
       return showLeaders(content,info.weekly);
     }
+    const map=line(content,'','details');line(map,'İlçe haritası','summary');districtMap(map,info);
     const selected=info.teams[info.selected];
     line(content,selected?'Takımın · '+selected.name:'İlçeni seç','h3');
     line(content,'Her koşucunun haftalık rekoru takımına eklenir. Seçimin pazartesiye kadar geçerli.');
@@ -81,7 +82,7 @@ async function scoreTabs(body,scores,tab='Genel',data){
       if(t===selected)card.classList.add('selected');
       if(!selected)card.append(button('Katıl',async()=>{
         const result=await api('season',{district:info.teams.indexOf(t)});
-        if(body.contains(card))scoreTabs(body,scores,'Mahalle',result);
+        player.district=t.name; if(body.contains(card))scoreTabs(body,scores,'Mahalle',result);
       }));
     }
   }
@@ -93,24 +94,22 @@ function cancelRoom(){
   if(state?.code)api('room',{op:'cancel',code:state.code}).catch(()=>{});
 }
 function racesPage(body){
-  const daily=button('Günlük yarış  →',()=>begin({daily:true}));
+
+  const feature=line(body,'','div');feature.className='daily01';
+  feature.append(document.querySelector('[data-page=races] svg').cloneNode(true));
+  const text=line(feature,'','div');line(text,'Günün parkuru','strong');line(text,'Herkes aynı rotada yarışıyor.');
+  const daily=button('Yarışa başla  ›',()=>begin({daily:true}));
   daily.className='goRace';body.append(daily);
-  line(body,'Bugünün ortak parkurunda en uzun mesafeyi koş.');
+
   line(body,'Canlı düello','h3');
-  line(body,'Arkadaşın katılınca geri sayım başlar. Düelloda mola yok. Sayfadan ayrılırsan koşun biter.');
-  body.append(button('Oda kur',()=>waitRoom(body,'new')));
+  line(body,'Düelloda mola yok. Sayfadan ayrılırsan koşun biter.');
+  body.append(button('Düello odası kur',()=>waitRoom(body,'new')));
   const form=line(body,'','form');form.className='rename';
-  const field=line(form,'','input');field.maxLength=8;field.placeholder='Düello kodu';
+  const field=line(form,'','input');field.maxLength=8;field.oninput=()=>field.value=field.value.toUpperCase();field.placeholder='Düello kodu';
   field.setAttribute('aria-label','Düello kodu');field.autocomplete='off';field.autocapitalize='characters';
   if(/^[A-F0-9]{8}$/.test(invitation))field.value=invitation;
   const join=button('Katıl',()=>waitRoom(body,'join',field.value.trim().toUpperCase()));
   form.onsubmit=e=>{e.preventDefault();join.click()};form.append(join);
-  const teams=button('Mahalle savaşları  →',async()=>{
-    body.dataset.view='leaders';$('#pageTitle').textContent='Liderlik';body.replaceChildren();
-    const scores=await api('leaderboard');
-    if(body.dataset.view==='leaders')await scoreTabs(body,scores,'Mahalle');
-  });
-  body.append(teams);
 }
 const delayMs=n=>new Promise(resolve=>setTimeout(resolve,n));
 async function waitRoom(body,op,code){
@@ -132,8 +131,9 @@ async function waitRoom(body,op,code){
       catch{notice(url.href)}
     }));
     while(state===waiting && info.wait==null){
-      await delayMs(1200);
+      await delayMs(2400);
       if(state!==waiting)return;
+      if(document.hidden)continue;
       info=await api('room',{op:'poll',code:info.code});
     }
     if(waiting!==state)return;
@@ -148,7 +148,11 @@ function showRival(peer){
   if(peer.name)competition.opponent=peer.name;
   const score=peer.score??peer.dist;
   out.textContent=(competition.opponent||'Rakip')+' · '+(score==null?'Bağlanıyor…':Math.floor(score)+' m'+(peer.score!=null?' · Bitti':''));
-  if(peer.dist==null || Math.abs(peer.dist-dist)>=65)return [];
+  if(peer.score!=null){competition.finalPeer=peer.score;return []}
+  if(peer.dist==null){competition.far=true;return []}
+  const gap=Math.abs(peer.dist+Math.min(peer.delay||0,3.2)*runSpeed(peer.dist,false,course.version)-dist);
+  competition.far=gap>(competition.far?36:48);
+  if(gap>=65)return [];
   peer.received=performance.now();
   return [peer];
 }
@@ -159,17 +163,24 @@ async function finishDuel(){
   $('#start').textContent='Yeni düello';
   const status=$('#duelResult');
   status.textContent='Rakibin bekleniyor…';
-  for(let i=0;i<120 && competition===race && mode==='over';i++){
+  let lastSeen=performance.now(),retry=4000;
+  const deadline=lastSeen+240000;
+  while(performance.now()<deadline && competition===race && mode==='over'){
+    if(document.hidden){await delayMs(4000);continue}
     try{
-      const info=await api('room',{op:'poll',code:race.code});
+      const info=race.finalPeer!=null?{score:race.finalPeer,opponent:race.opponent}
+        :await api('room',{op:'poll',code:race.code});
+      retry=4000;
       if(competition!==race||mode!=='over')return;
       if(info.score!=null){
         status.textContent=(info.score===mine?'Berabere':info.score>mine?'Kaybettin':'Kazandın!')+' · '+info.opponent+' '+info.score+' m';
         return;
       }
+      if(info.live!=null)lastSeen=performance.now();
       if(info.live!=null)status.textContent=info.opponent+' koşuyor · '+Math.floor(info.live)+' m';
-      else if(i>6){status.textContent='Rakibin bağlantısı kesildi.';return}
-    }catch{}
-    await delayMs(2000);
+      else if(performance.now()-lastSeen>=16000){status.textContent='Rakibin bağlantısı kesildi.';return}
+    }catch{retry=Math.min(16000,retry*2)}
+    await delayMs(retry);
   }
+  if(competition===race && mode==='over')status.textContent='Sonuç henüz alınamadı.';
 }

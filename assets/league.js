@@ -16,7 +16,8 @@ const skills = [
 ];
 function visiblePeers() {
   if(competition.code && mode==='run' && peers[0]?.received){
-    const p=peers[0],lag=Math.min(.95,(performance.now()-p.received)/1000+(p.delay||0));
+    const p=peers[0],lag=(performance.now()-p.received)/1000+(p.delay||0);
+    if(lag>5)return [];
     return [{...p,dist:p.dist+lag*runSpeed(p.dist,false,course.version),duel:true}];
   }
   if (!ghost || mode !== 'run' || !ghost.trace.length) return peers;
@@ -85,9 +86,10 @@ $('#share').onclick = async () => {
   url.search = '';
   url.searchParams.set('race', $('#share').dataset.race);
   try {
+    if(navigator.share)return await navigator.share({title:'Adana Koşusu',text:player.name+' ile aynı parkurda yarış! '+Math.floor(dist)+' metreyi geçebilir misin?',url:url.href});
     await navigator.clipboard.writeText(url.href);
     notice('Yarış bağlantısı kopyalandı.');
-  } catch {
-    notice(url.href);
+  } catch (e) {
+    if(e.name!=="AbortError")notice(url.href);
   }
 };

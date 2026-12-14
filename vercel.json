@@ -5,7 +5,7 @@
   "outputDirectory": "public",
   "functions": {
     "api/game.py": {
-      "includeFiles": "gamecore.py",
+      "includeFiles": "{gamecore.py,presence01.py}",
       "excludeFiles": "{assets,public,art,tests}/**",
       "maxDuration": 20
     }

@@ -1,0 +1,142 @@
+/* One scroll surface per page. Keep navigation and balance within thumb reach. */
+main section:has(#sheet:not([hidden])){
+ --gutter:clamp(12px,3.4vw,19px);--tint:#79edd1;
+ display:flex;flex-direction:column;max-height:calc(94dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+ width:min(94vw,460px);padding:0;overflow:hidden;border-radius:24px;
+ background:linear-gradient(130deg,#1b405e,#112942 68%);border:2px solid #091d31;box-shadow:0 5px #08192a,0 16px 36px #05163156;
+ bottom:max(14px,env(safe-area-inset-bottom))
+}
+main section:has(#sheet:not([hidden])) #sheet{display:flex;min-height:0;flex-direction:column}
+main #sheet [hidden]{display:none!important}
+main #sheet .pageHead{background:linear-gradient(#2b5776,#204561);display:flex;flex:none;align-items:center;gap:6px;padding:11px var(--gutter) 13px;box-shadow:inset 0 2px #ffffff35,0 1px #061c31;border-bottom:1px solid #476b86}
+main #sheet .pageHead #pageTitle{font-size:clamp(16px,4.95vw,22px);display:flex;flex:1;min-width:0;align-items:center;justify-content:center;text-align:center;margin:0;gap:8px;outline:none}
+.pageHead h2 svg{width:31px;height:31px;flex:none;filter:drop-shadow(0 2px #102640)}
+main #sheet .pageHead :is(#back,#jumpPages){min-height:42px;padding:6px 10px;display:inline-flex;align-items:center;justify-content:center;background:#122f4a;box-shadow:inset 0 1px #42607c,0 2px #0e263c;border:1px solid #0c2339}
+main #sheet #jumpPages{color:var(--honey)}
+main #sheet #jumpPages[aria-expanded=true]{color:#102942;background:var(--sun)}
+main #sheet #pageLinks:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:var(--gutter);overflow:auto}
+main #sheet #pageLinks button{display:flex;align-items:center;gap:7px;font-size:14px;text-align:left;padding:10px 7px}
+main #pageLinks svg{height:29px;width:29px;flex:none}
+main #sheet #pageLinks:not([hidden])+#pageBody{display:none}
+main #sheet #pageBody{display:block;padding:12px var(--gutter) 16px;margin:0;min-height:0;max-height:none;overflow:auto;scroll-padding:12px}
+main #sheet #pageBody>:first-child{margin-top:0}
+main #sheet #pageBody>:last-child{margin-bottom:3px}
+main section:has(#sheet:not([hidden])) .wallet{margin:0 auto 12px;flex:none}
+main section:has(#sheet:not([hidden])) #status:not(:empty){margin:0 auto 10px;max-width:90%;overflow-wrap:anywhere}
+main #sheet :is(button,input,summary):focus-visible{outline:3px solid #9ef7ee;outline-offset:1px}
+main #sheet #pageBody button{min-height:44px}
+main #sheet #pageBody :is(.tabs01,.scoreTabs){padding:4px;background:#0b2239;border-radius:15px;display:flex;align-items:center;gap:4px;margin:0 0 11px}
+main #sheet #pageBody :is(.tabs01,.scoreTabs)>button{flex:1;min-width:0;background:none;border:0;box-shadow:none;color:#c2deee;font-size:14px;margin:0;min-height:40px;padding:7px 3px;border-radius:11px}
+main #sheet #pageBody :is(.tabs01,.scoreTabs)>button[aria-pressed=true]{background:var(--sun);color:#102942;box-shadow:0 2px #bd6322}
+main #sheet #pageBody .shopRow{border:1px solid #365976;border-radius:14px;background:#102941;gap:6px;padding:5px 6px;margin:0 0 6px;font-size:15px}
+main #sheet #pageBody .shopRow:has([aria-pressed=true],.joined){border-color:#73e1c9;background:#133e4e}
+main #sheet #pageBody .shopRow .castChoice[aria-pressed=true]{box-shadow:none;background:none;color:#94ffe4}
+main #sheet #pageBody .shopRow .castChoice{padding:5px;min-width:0;line-height:1.25}
+main #sheet #pageBody .shopRow>button:last-child:disabled{background:#0b2135;color:#b9cddd;opacity:1}
+main #sheet #pageBody .bio01{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+main #sheet #pageBody #ability{flex:1;font-size:14px;color:#cbebfb;margin:0}
+main #sheet #pageBody .bio01 button{font-size:13px;color:var(--honey);padding:8px}
+main #sheet #pageBody .castGroup .shopRow{padding:2px 5px}
+main #sheet #pageBody .castGroup button{min-height:39px}
+main #sheet #pageBody .fittingBar{display:flex;justify-content:space-between;align-items:center;margin:0 0 9px}
+main #sheet #pageBody .fittingBar strong{color:#fff5dc;font-size:16px}
+main #sheet #pageBody .turntable{position:static;display:flex;gap:3px}
+main #sheet #pageBody .turntable button{font-size:12px;min-height:39px;padding:6px;box-shadow:none;margin:0}
+main #sheet #pageBody .rack{max-height:none;overflow:visible;gap:7px}
+main #sheet #pageBody .rack button{min-height:57px;font-size:13px;padding:6px}
+main #sheet #pageBody .rack button:first-child{grid-column:auto}
+main #sheet #pageBody .rack button:first-child small{display:block;margin-left:0}
+main #sheet #pageBody .rack button:last-child:nth-child(odd){grid-column:1/-1}
+main #sheet #pageBody .rack button[aria-pressed=true]{border-color:#ffc749;background:#264d69}
+main #sheet #pageBody .rack small{color:#ffda7c}
+main #sheet #pageBody #wear{font-size:16px;min-height:47px;margin-top:11px}
+main #sheet #pageBody[data-view=shop]>button:last-child{min-height:34px}
+main #sheet #pageBody .settingGroup>button{display:block;width:100%;margin:9px 0}
+main #sheet #pageBody .settingGroup label{display:grid;grid-template-columns:1fr auto;gap:0;background:none;margin:10px 0;color:#edf6fc;font:700 15px Exo}
+.settingGroup label b{color:var(--tint)}
+main #sheet #pageBody .settingGroup input[type=range]{grid-column:1/-1;width:100%;max-width:none;accent-color:#ffcf49;height:34px;background:none;padding:0;margin:0}
+main #sheet #pageBody summary{padding:13px;color:#acede6;background:#0f2941;border-radius:12px;cursor:pointer;font-weight:800}
+main #sheet #pageBody .daily01{display:flex;align-items:center;gap:14px;background:linear-gradient(117deg,#18616a,#16435a);padding:16px;border-radius:16px;border:1px solid #449b97}
+.daily01 svg{width:54px;flex:none;transform:rotate(-8deg)}
+.daily01 strong{font:italic 900 21px Exo}
+main #sheet #pageBody .daily01 p{margin:3px 0 0}
+main #sheet #pageBody[data-view=races] h3{border-top:1px solid #ffffff26;margin-top:20px;padding-top:14px}
+main #sheet #pageBody .rename input{margin:0}
+main #sheet #pageBody .myScore{position:static;background:#135264;color:#ffefcb;margin-bottom:10px}
+main #sheet #pageBody th{top:0;background:#112d48;color:#b7d7eb}
+main #sheet #pageBody tbody tr:nth-child(-n+3) td:first-child b{background:var(--sun);color:#162d44}
+main #sheet #pageBody tbody tr:nth-child(2) td:first-child b{background:#cce1f1}
+main #sheet #pageBody tbody tr:nth-child(3) td:first-child b{background:#eea776}
+main #sheet #pageBody[data-view=leaders] .scoreTabs{position:sticky;top:-12px;z-index:3;box-shadow:0 -13px #173854}
+main #sheet #pageBody[data-view=leaders] th{position:static}
+main #sheet #pageBody .teamList strong{padding-left:7px}
+main #sheet #pageBody .teamList button{padding:7px 12px}
+main #sheet #pageBody .teamList .joined{padding:7px}
+main #sheet #pageBody input[type=search]{margin:5px 0 11px}
+main #sheet #pageBody .hint01{margin:5px 0;text-align:center;font-size:13px}
+main #sheet #pageBody .plateRow button{white-space:nowrap;flex:none}
+main #sheet #pageBody .paints button{min-height:80px}
+main #sheet #pageBody[data-view=promo]>svg{width:86px;margin:6px 0}
+main #sheet #pageBody[data-view=promo] input{margin:6px 0}
+main #sheet #pageBody[data-view=quiz]>button.answer{min-height:52px;margin:10px 0;font-size:16px}
+main #sheet #pageBody[data-view=quiz] h3{line-height:1.32;font-size:19px;margin:16px 0;outline:none}
+main #sheet #pageBody .quizCount button.listen{min-height:38px}
+@media(max-aspect-ratio:6/5),(max-width:799px){
+ main section:has(#sheet:not([hidden])){left:50%;transform:translateX(-50%);max-height:79dvh}
+ main section:has(#sheet:not([hidden]) :is([data-view=cast],[data-view=garage],[data-view=shop])){max-height:60dvh}
+ main section:has(#pageLinks:not([hidden])){max-height:88dvh}
+}
+@media(min-aspect-ratio:6/5) and (min-width:800px),(orientation:landscape) and (max-height:480px){
+ main section:has(#sheet:not([hidden])){left:3%;transform:none;width:min(44vw,456px);bottom:5%;max-height:90dvh}
+}
+@media(max-width:385px),(max-height:630px){
+ main section:has(#sheet:not([hidden])){--gutter:10px}
+ main #sheet .pageHead{padding:7px 10px 9px}
+ main #sheet .pageHead h2 svg{display:none}
+ main #sheet #pageBody :is(.tabs01,.scoreTabs)>button{font-size:12px}
+ main #sheet #pageBody .turntable button{font-size:11px;padding:5px}
+ main #sheet #pageLinks button{font-size:12px}
+}
+main section:has(#sheet:not([hidden]) [data-view=shop]){padding:0}
+main #sheet #pageBody .settingGroup>button.pref{display:flex;justify-content:space-between;gap:8px;text-align:left}
+main #sheet #pageBody .settingGroup .pref b{background:#0b2036;padding:5px 9px;border-radius:9px;flex:none}
+main #sheet #pageBody .rename button{background:var(--sun);color:var(--deep);box-shadow:0 3px #a35725}
+main #sheet #pageBody[data-view=promo]>button:last-child:not(.answer){background:var(--face);color:var(--chalk);border:var(--edge);box-shadow:var(--lip)}
+main #sheet #pageBody[data-view=promo]>button:first-of-type:disabled{background:#10263c;color:#bed2e3;box-shadow:none}
+main #sheet #pageBody .teamCard{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 10px;padding:10px}
+main #sheet #pageBody .teamCard button{grid-area:1/2/3/3;margin:0}
+main #sheet #pageBody .teamCard i{grid-column:1}
+main #sheet #pageBody .teamCard b{color:var(--honey)}
+main #sheet #pageBody .teamCard strong{gap:7px;flex-wrap:wrap}
+main #sheet #pageBody .teamCard:not(:has(button)){grid-template-columns:1fr}
+main #sheet #pageBody:is([data-view=community],[data-view=district]){height:min(63dvh,535px)}
+main #sheet #pageBody:is([data-view=community],[data-view=district]) input[type=search]{position:sticky;top:-10px;z-index:1;box-shadow:0 -12px #183652,0 4px 7px #0c203685}
+main #sheet #pageBody[data-view=cast] .tabs01,main #sheet #pageBody[data-view=settings] .tabs01{position:sticky;top:-12px;z-index:2;box-shadow:0 -12px #183652}
+main #sheet #pageBody[data-view=cast] .bio01{margin-bottom:6px}
+main #sheet #pageBody[data-view=cast] .shopRow:last-child{margin-bottom:0}
+main #sheet #pageBody[data-view=cast] .shopRow{margin-bottom:4px}
+main #sheet #pageBody:is([data-view=cast],[data-view=shop]){padding-top:8px;padding-bottom:8px}
+main #sheet #pageBody .castGroup .shopRow button{min-height:39px}
+main #sheet #pageBody .fittingBar button{display:grid;place-items:center;padding:0;font-size:24px}
+main #sheet #pageBody .rack button[data-item=demir] i,main #sheet #pageBody .rack button[data-item=adanaspor] i{display:block;min-width:25px;height:27px;clip-path:polygon(0 16%,33% 0,50% 14%,67% 0,100% 16%,90% 45%,78% 39%,78% 100%,22% 100%,22% 39%,10% 45%);background:repeating-linear-gradient(90deg,#45bbff 0 5px,#132569 5px 10px)}
+main #sheet #pageBody .rack button[data-item=adanaspor] i{background:repeating-linear-gradient(90deg,#ff7129 0 5px,#fff6e7 5px 10px)}
+main #sheet #pageBody .rack button[data-item] i{flex-shrink:0}
+@media(max-aspect-ratio:6/5),(max-width:799px) and (min-height:481px){
+ main section:has(#sheet:not([hidden]) [data-view=cast]){max-height:66dvh}
+ main section:has(#sheet:not([hidden]) [data-view=shop]){max-height:64dvh}
+}
+@media(max-width:360px){
+ main #sheet #pageBody .plateRow input{font-size:14px!important;letter-spacing:.4px}
+}
+@media(prefers-reduced-motion:reduce){main #sheet,main #sheet *{animation:none!important;transition:none!important}}
+
+main #sheet .turntable svg{display:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;width:21px;height:21px}
+@media(max-width:385px),(max-height:630px){
+ main #sheet .turntable svg{display:block}
+ main #sheet .turntable button span{display:none}
+ main #sheet #pageBody .turntable button{display:grid;place-items:center;width:40px}
+ main #sheet #pageBody[data-view=shop] .fittingBar{margin-bottom:5px}
+ main #sheet #pageBody[data-view=shop] .tabs01{margin-bottom:6px}
+ main #sheet #pageBody[data-view=shop] .rack button{font-size:12px;min-height:48px}
+ main #sheet #pageBody #wear{min-height:41px;margin-top:7px}
+}

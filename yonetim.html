@@ -1,0 +1,47 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Adana Koşusu · Yönetim</title>
+<style>
+*{box-sizing:border-box}body{margin:5vh auto;padding:0 18px;max-width:900px;color:#fef7df;background:#0c2230;font:16px system-ui}h1{font-style:italic;letter-spacing:-1px}h2{color:#ffce52;font-size:19px}section{padding:8px 18px 18px;border-radius:18px;background:#163841;margin:15px auto}button,input,select{font:inherit;border-radius:10px;border:0;padding:10px;margin:4px;max-width:100%}input[type=number]{width:100px}button{font-weight:700;background:#ffce52;cursor:pointer}button:disabled{opacity:.6}article{padding:10px;border-top:1px solid #fff2;overflow-wrap:anywhere}img{display:block;width:180px}output{color:#ffaf93}small{color:#8ce2ca}strong{display:inline-block;padding:12px}
+</style>
+<small>01 / ADANA KOŞUSU</small><h1>Oyun yönetimi</h1>
+<form><input type="password" autocomplete="off" placeholder="Yönetici anahtarı" required><button>Aç / Yenile</button></form><output role="status"></output><main></main>
+<script>
+const root=document.querySelector('main'),key=document.querySelector('input'),out=document.querySelector('output');
+function el(parent,t,label){const x=document.createElement(t);x.textContent=label||'';parent.append(x);return x}
+function section(title){const s=el(root,'section');el(s,'h2',title);return s}
+function input(p,name,n){const a=el(p,'input');a.placeholder=name;a.setAttribute('aria-label',name);if(n){a.type='number';a.value=n;el(p,'small',name)}return a}
+function btn(p,title,fn){const b=el(p,'button',title);b.onclick=async()=>{b.disabled=true;try{await fn()}finally{b.disabled=false}}}
+async function send(data={},at){
+ out.textContent='';
+ try{
+ const res=await fetch('/api/game?action=admin',{method:'POST',headers:{'content-type':'application/json',Authorization:'Bearer '+ '0'.repeat(64)},body:JSON.stringify({...data,admin:key.value})});
+ const r=await res.json();if(!res.ok)throw Error(r.error);
+ if(at){(at.querySelector('img')||el(at,'img')).src='data:image/jpeg;base64,'+r.photo;return}
+ root.replaceChildren();btn(root,'Çıkış',()=>{key.value='';root.replaceChildren()});
+ const m=section('Oyuncular');for(const [k,v] of Object.entries(r.metrics))el(m,'strong',k+' · '+v);
+ const a=section('Instagram kodları'),code=input(a,'Kod'),reward=el(a,'select');
+ for(const [v,t] of [['sun','Adana sıcağı'],['night','Seyhan gecesi']])el(reward,'option',t).value=v;
+ const count=input(a,'Adet',1),hours=input(a,'Saat',24);
+ btn(a,'Oluştur',()=>send({op:'create',code:code.value,reward:reward.value,count:+count.value,hours:+hours.value}));
+ for(const [code,style,end,n] of r.codes){
+ const row=el(a,'article',code+' · '+style+' · '+n+' kaldı · '+new Date(end*1000).toLocaleString('tr-TR'));
+ if(n&&end*1000>Date.now())btn(row,'Durdur',()=>send({op:'stop',code}))
+ }
+ for(const [kind,title] of [['festival','İki kat para etkinliği'],['sponsor','Yol panosu']]){
+ const p=section(title);el(p,'article',r.live[kind]||'Kapalı');
+ const label=input(p,'Başlık'),hours=input(p,'Saat',24);
+ btn(p,'Başlat',()=>send({op:'campaign',kind,label:label.value,hours:+hours.value}));
+ if(r.live[kind])btn(p,'Bitir',()=>send({op:'clear',kind}))
+ }
+ const sub=section('Karakter başvuruları');
+ for(const [ref,h,status] of r.entries){
+ const row=el(sub,'article','@'+h+' · '+(status==='pending'?'Bekliyor':'Yayında'));
+ btn(row,'Portreyi gör',()=>send({op:'inspect',ref},row));
+ if(status==='pending')btn(row,'Onayla',()=>confirm('Portre ve adı oyunda yayınla?')&&send({op:'approve',ref}));
+ btn(row,'Kaldır',()=>confirm('Portre silinsin mi?')&&send({op:'reject',ref}))
+ }
+ const f=section('İncelenecek koşular');el(f,'p','5.000 metre üstündeki skorlar. Mesafe tek başına hile kanıtı sayılmaz.');
+ for(const [name,d,run] of r.flagged)btn(el(f,'article',name+' • '+d+' m'),'İncelendi',()=>send({op:'review',run}))
+ }catch(e){root.replaceChildren();out.textContent=e.message}
+}
+document.querySelector('form').onsubmit=e=>{e.preventDefault();send()}
+</script></html>

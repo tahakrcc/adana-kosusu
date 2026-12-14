@@ -37,7 +37,7 @@ async function api(route, data = {}, credential = playerKey) {
   return result;
 }
 function balance() {
-  $('#wallet').textContent = currency(player.coins);
+  $('#funds01').textContent = $('#wallet').textContent = currency(player.coins);
   $('#user').textContent = player.name;
   $('#best').textContent = 'Rekor  ' + player.best.toLocaleString('tr-TR') + ' m';
 }
@@ -150,7 +150,7 @@ function shop(
   showActual = false,
 ) {
   const actual = player.outfits[hero],
-    slot = ['demir', 'adanaspor'].includes(item) ? 'jersey' : 'equipped';
+    slot = ['demir', 'adanaspor',...Object.keys(kitsV2)].includes(item) ? 'jersey' : 'equipped';
   const active = actual[slot] === item,
     owned = player.owned.includes(item),
     price = owned ? 0 : player.prices[item];
@@ -182,19 +182,37 @@ function shop(
   });
   const zoom = button('', () => {
     state.close = !state.close;
-    labelView();
+    labelView();paintTools();
   });
   function labelView() {
     zoom.textContent = state.close ? 'Tam boy' : 'Yakınlaş';
     zoom.setAttribute('aria-pressed', String(state.close));
   }
   labelView();
+  function toolIcon(el,paths){
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+    const path=document.createElementNS(svg.namespaceURI,'path');
+    path.setAttribute('d',paths);svg.append(path);
+    const label=document.createElement('span');label.textContent=el.textContent;
+    el.setAttribute('aria-label',el.textContent);el.title=el.textContent;
+    el.replaceChildren(svg,label);
+  }
+  const paintTools=()=>{
+    toolIcon(zoom,state.close?'M7 8V3M7 8H2M17 8V3M17 8H22M7 16V21M7 16H2M17 16V21M17 16H22':'M4 9V4H9M15 4H20V9M4 15V20H9M15 20H20V15');
+  };
+  toolIcon(flip,'M5 6V11H10M5 11A8 8 0 1 1 6 17');paintTools();
   tools.append(flip, zoom);
-  body.append(tools, bar);
+  body.append(bar);
+  const categories=tabs01(body,['Aksesuar','Forma'],slot==='jersey'?1:0,i=>{
+    shop(body,hero,i?'demir':signatures[hero],!i&&[1,2,3].includes(hero));
+  });
+  categories.append(tools);
   const rack = document.createElement('div');
   rack.className = 'rack';
   body.append(rack);
-  for (const id of [signatures[hero], 'scarf', 'pack', 'demir', 'adanaspor']) {
+  for (const id of [signatures[hero], 'scarf', 'pack', 'demir', 'adanaspor',...Object.keys(kitsV2).filter(k=>player.owned.includes(k))]) {
+    if((slot==='jersey')!==(['demir','adanaspor',...Object.keys(kitsV2)].includes(id)))continue;
     const chosen = actual.equipped === id || actual.jersey === id;
     const b = button('', () =>
       shop(body, hero, id, id === 'pack' || ['flowers', 'samovar', 'wings'].includes(id)),
@@ -204,18 +222,19 @@ function shop(
     const icon = document.createElement('i');
     icon.setAttribute('aria-hidden', 'true');
     b.append(icon);
-    const name = line(b, itemNames[id], 'span');
+    const name = line(b, kitsV2[id]||itemNames[id], 'span');
     line(
       name,
       chosen ? 'Üzerinde' : player.owned.includes(id) ? 'Dolabında' : currency(player.prices[id]),
       'small',
     );
     rack.append(b);
+    if(id===item)requestAnimationFrame(()=>{if(b.isConnected)rack.scrollTop=Math.max(0,b.offsetTop-rack.offsetTop-rack.clientHeight+b.offsetHeight)});
   }
   const champion=player.legend==='efe';
   const different = champion || hero !== player.hero || (player.legend && slot!=='jersey');
   if(champion)line(body,'Efe’nin şampiyon kıyafeti sabit.');
-  else if(player.legend && hero===player.hero && slot!=='jersey')line(body,'Gizli koşucunun aksesuarı sabit. Bu parçayı temel karakter giyebilir.');
+  else if(player.legend && hero===player.hero && slot!=='jersey')line(body,'Bu aksesuar temel karaktere özel.');
   const label = different
     ? 'Karakteri seç'
     : active
@@ -228,7 +247,9 @@ function shop(
       fittingRoom = null;
       body.dataset.view = 'cast';
       await page('cast');
-      if (body.dataset.view === 'cast') previewCast(hero);
+      if (body.dataset.view === 'cast'){
+        body.querySelector('.tabs01 button').click();previewCast(hero);
+      }
       return;
     }
     player = await api('equip', { hero, item: active ? '' : item, slot, price });
@@ -239,9 +260,12 @@ function shop(
   action.id = 'wear';
   action.disabled = !different && player.coins < price;
   if (action.disabled) action.textContent = currency(price - player.coins) + ' eksik';
-  body.append(action);
+  body.append(action,button('Hediye kodu kullan',()=>openPage('promo')));
 }
 function home() {
+  menuGrid(false);
+  delete run.previewCar;
+  $('#quip').textContent='';window.speechSynthesis?.cancel();
   cancelRoom();
   fittingRoom = null;
   previewCast(-1);
@@ -267,15 +291,57 @@ function button(title, fn) {
   };
   return b;
 }
+const pageNames={races:'Yarışlar',cast:'Karakterler',garage:'Garaj',shop:'Mağaza',leaders:'Liderlik',district:'İlçe',community:'Tribün',quiz:'Adanalılık testi',promo:'Hediye kodu',settings:'Ayarlar'};
+const quick=$('#pageLinks'),jumpPages=$('#jumpPages');
+function menuGrid(open){
+  quick.hidden=!open;jumpPages.setAttribute('aria-expanded',String(open));
+  if(open)quick.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
+}
+jumpPages.onclick=()=>menuGrid(quick.hidden);
+for(const [id,title] of Object.entries(pageNames)){
+  const link=button(title,()=>{home();openPage(id)});
+  link.dataset.target=id;
+  const art=document.querySelector('[data-page="'+id+'"] svg');
+  if(art)link.prepend(art.cloneNode(true));
+  quick.append(link);
+}
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&mode==='menu'&&!$('#sheet').hidden&&!document.querySelector('#access:not([hidden])')){
+   e.preventDefault();$('#back').click();
+ }
+});
+function tabs01(parent,labels,active,change){
+ const nav=line(parent,'','div');nav.className='tabs01';
+ labels.forEach((name,i)=>{
+   const el=line(nav,name,'button');el.type='button';
+   el.onclick=()=>{
+     Array.from(nav.querySelectorAll(':scope > button')).forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+     change(i);
+   };
+   el.setAttribute('aria-pressed',String(i===active));
+ });
+ return nav;
+}
 async function page(view) {
-  const headings = { races:'Yarışlar',cast: 'Karakterler', leaders: 'Liderlik', shop: 'Mağaza', settings: 'Ayarlar' };
+  menuGrid(false);
+  for(const el of quick.children)el.disabled=el.dataset.target===view;
   document.querySelector('#home').hidden = true;
   panel.scrollTop = 0;
   document.querySelector('#sheet').hidden = false;
-  document.querySelector('#pageTitle').textContent = headings[view];
+  const title01=$('#pageTitle');
+  title01.textContent=pageNames[view];
+  const icon=document.querySelector('[data-page="'+view+'"] svg');
+  if(icon)title01.prepend(icon.cloneNode(true));
+  title01.focus({preventScroll:true});
   const body = document.querySelector('#pageBody');
-  body.replaceChildren();
+  body.replaceChildren();body.scrollTop=0;
   notice('');
+  if(view!=='shop')fittingRoom=null;
+  if(view!=='garage')delete run.previewCar;
+  if(view==='promo')return promoPage(body);
+  if(view==='community'||view==='district')return communityPage(body,view);
+  if(view==='garage')return garagePage(body);
+  if(view==='quiz')return quizPage(body);
   if(view==='races')return racesPage(body);
   if (view === 'cast') {
     line(body, '').id = 'ability';
@@ -283,7 +349,15 @@ async function page(view) {
     previewCast(player.hero,player.legend);
     await flushScores();
     if (body.dataset.view !== view) return;
-    showSecrets(body,true);
+    const bio=line(body,'','div');bio.className='bio01';bio.append(body.firstChild,body.children[1]);
+    const groups=[];
+    const active=player.legend==='efe'?1:player.legend?2:0;
+    tabs01(body,['Mahalle','Şampiyon','Gizli'],active,i=>{
+      groups.forEach((el,j)=>el.hidden=i!==j);
+      groups[i].querySelector('[data-preview]')?.click();
+    });
+    for(let i=0;i<3;i++){const g=line(body,'','div');g.className='castGroup';g.hidden=i!==active;groups.push(g)}
+    showSecrets(groups[1],true);
     for (const [i, opt] of Array.from(runner.options).entries()) {
       const price = player.owned.includes('hero' + i) ? 0 : player.heroPrices[i];
       const row = document.createElement('div');
@@ -308,9 +382,9 @@ async function page(view) {
       );
       action.disabled = (!player.legend && i === player.hero) || player.coins < price;
       row.append(title, action);
-      body.append(row);
+      groups[0].append(row);
     }
-    showSecrets(body);
+    showSecrets(groups[2]);
   } else if (view === 'leaders') {
     line(body, 'Yükleniyor…');
     await flushScores().catch(() => {});
@@ -327,7 +401,12 @@ async function page(view) {
   }
 }
 function settingsPage(body) {
-  const account = line(body, '', 'form');
+  const blocks=[];
+  tabs01(body,['Oyun','Ses','Hesap'],0,i=>{blocks.forEach((el,j)=>el.hidden=i!==j);body.scrollTop=0});
+  for(let i=0;i<3;i++){const block=line(body,'','div');block.className='settingGroup';block.hidden=i!==0;blocks.push(block)}
+  const [display,audio,profile]=blocks;
+  line(profile,'Oyuncu adı','h3');
+  const account = line(profile, '', 'form');
   account.className = 'rename';
   const input = document.createElement('input');
   input.value = player.name;
@@ -358,7 +437,7 @@ function settingsPage(body) {
     }
     draw();
     item.className = 'pref';
-    body.append(item);
+    (title==='Ses'?audio:display).append(item);
   }
   const switchText = (on) => (on ? 'Açık' : 'Kapalı');
   toggle('Grafik', lowQuality ? 'Performans' : 'Yüksek', () => {
@@ -378,18 +457,21 @@ function settingsPage(body) {
     return switchText(soundOn);
   });
   for (const [key, title] of Object.entries({ music: 'Müzik', effects: 'Efektler', speech: 'Konuşma' })) {
-    const row = line(body, title, 'label'),
+    const row = line(audio, title, 'label'),
       level = document.createElement('input');
     level.type = 'range';
     level.min = 0;
     level.max = 100;
     level.value = gameSound.levels[key];
-    level.oninput = () => gameSound.setLevel(key, Number(level.value));
+    const percent=line(row,level.value+'%','b');
+    level.setAttribute('aria-label',title);
+    level.oninput = () => {gameSound.setLevel(key, Number(level.value));percent.textContent=level.value+'%'};
     row.append(level);
   }
   if(window.clips?.supported)toggle('Son 10 saniyeyi kaydet',switchText(clips.enabled),()=>clips.toggle());
-  story.settings(body);
-  accountSettings(body);
+  story.settings(display);
+  audio.append(display.querySelector('details'));
+  accountSettings(profile);
 }
 function openPage(view) {
   const body = $('#pageBody');
@@ -402,6 +484,9 @@ function openPage(view) {
 }
 document.querySelectorAll('[data-page]').forEach((b) => (b.onclick = () => openPage(b.dataset.page)));
 document.querySelector('#back').onclick = () => {
+  if(!quick.hidden){menuGrid(false);jumpPages.focus();return}
+  const origin=$('#pageBody').dataset.view;
+  requestAnimationFrame(()=>document.querySelector('[data-page="'+origin+'"]')?.focus({preventScroll:true}));
   document.querySelector('#pageBody').dataset.view = '';
   home();
 };
@@ -421,20 +506,26 @@ async function begin(opts={}) {
       const info = await api('start', { race: opts.daily||opts.room?null:challenge,daily:opts.daily,room:opts.room, intro: !gameStorage.getItem('adana.intro') });
       if(opts.room){
         const target=(sent+performance.now())/2+info.wait*1000;
-        let checked=false;
-        while(waiting===opts.state && performance.now()<target){
-          if(!checked && target-performance.now()<1350){
-            checked=true;
-            await api('room',{op:'poll',code:opts.room});
+        let ready=false;
+        while(waiting===opts.state){
+          const left=target-performance.now();
+          if(document.hidden || left < -3000)throw Error('Başlangıç kaçtı. Yeni düello oluştur.');
+          if(!ready && left<950){
+            const check=await api('room',{op:'poll',code:opts.room});
+            if(!check.ready && left<400)throw Error('Rakip hazır değil. Yeni düello oluştur.');
+            ready=check.ready;
+            if(!ready)await delayMs(350);
+            continue;
           }
-          opts.msg.textContent=opts.opponent+' • '+Math.ceil((target-performance.now())/1000);
+          if(left<=0)break;
+          opts.msg.textContent=opts.opponent+' • '+Math.ceil(left/1000);
           await delayMs(45);
         }
         if(waiting!==opts.state)return;
         waiting=null;
       }
-      if(opts.daily||opts.room)home();
-      competition={code:opts.room,opponent:opts.opponent,daily:opts.daily,fixed:info.fixed,champion:info.champion};
+      if(opts.daily||opts.room||opts.community)home();
+      competition={sponsor:info.sponsor,festival:info.festival,guest:opts.community,flag:info.flag,code:opts.room,opponent:opts.opponent,daily:opts.daily,fixed:info.fixed,champion:info.champion};
       $('#duelResult').textContent=$('#rival').textContent='';
       $('#clip').hidden=true;
       if (!challenge) gameStorage.setItem('adana.intro', 'done');
@@ -454,14 +545,21 @@ async function begin(opts={}) {
     b.disabled = false;
   }
 }
-let lastLive=0;
+let lastLiveRun='',liveTick=0,lastSentTick=0,liveFailures=0;
 setInterval(async () => {
-  if (mode !== 'run' || document.hidden || !runId || sending) {
+  if (mode !== 'run' || document.hidden || !runId) {
     if (mode !== 'run') peers = [];
     return;
   }
-  if(!competition.code&&performance.now()-lastLive<1500)return;
-  lastLive=performance.now();
+  if(lastLiveRun!==runId){
+    lastLiveRun=runId;
+    liveTick=lastSentTick=liveFailures=0;
+  }
+  // Keep the last runner visible to the results page within its 8 s window.
+  const cadence=competition.finalPeer!=null?7:competition.far?5:3;
+  liveTick++;
+  if(sending || liveTick-lastSentTick<Math.max(cadence,2**liveFailures))return;
+  lastSentTick=liveTick;
   sending = true;
   const id = runId;
   try {
@@ -473,14 +571,22 @@ setInterval(async () => {
       hero: runner.selectedIndex,
       zone: course.routes[Math.floor(dist / 320)],
     });
-    if (runId === id) peers = competition.code?showRival(others):others;
+    if (runId !== id || mode!=='run')return;
+    liveFailures=0;
+    peers = competition.code?showRival(others):others;
   } catch {
+    if(runId!==id)return;
+    liveFailures=Math.min(4,liveFailures+1);
     peers = [];
   } finally {
     sending = false;
   }
 }, 570);
+let countedIG=false;
 function enterLobby() {
+  if(player.named&&!countedIG&&(instagram||new URLSearchParams(location.search).get('utm_source')==='instagram'||/^https:\/\/([a-z]+\.)?instagram\.com\//.test(document.referrer))){
+    countedIG=true;api('ig').catch(()=>{countedIG=false});
+  }
   competition={};$('#duelResult').textContent=$('#rival').textContent='';
   window.clips?.clear();
   $('#installHint').hidden = true;
@@ -515,6 +621,7 @@ function enterLobby() {
   $('#nameGate').hidden = player.named;
   $('.wallet').hidden = !player.named;
   if(player.named&&!usedInvite&&/^[A-F0-9]{8}$/.test(invitation)){usedInvite=true;openPage('races')}
+  if(player.named && new URLSearchParams(location.search).get('test')==='01'){history.replaceState(null,'',location.pathname);openPage('quiz')}
   if (!player.named && !matchMedia('(pointer: coarse)').matches) $('#entryName').focus();
 }
 $('#toMenu').onclick = () => {

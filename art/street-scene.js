@@ -336,7 +336,7 @@ export function buildStreet({ scene, chase, actors, shadow, material, signboard,
           p.material.opacity = 1 - a;
         });
     }
-    grill.visible = menu;
+    grill.visible = menu&&!s.run.previewCar;
     grill.position.set(gx, 0, gz);
     grill.rotation.y = -0.38;
     if (menu)
@@ -347,7 +347,7 @@ export function buildStreet({ scene, chase, actors, shadow, material, signboard,
         p.material.opacity = 1 - a;
       });
     for (const [k, { model, shade, limbs }] of pursuers.entries()) {
-      model.visible = shade.visible = menu ? k === 0 && s.id!==4 : k === s.run.chase && (!s.intro||s.intro.t>.91);
+      model.visible = shade.visible = menu ? !s.run.previewCar && k === 0 && s.id!==4 : !s.run.drive && k === s.run.chase && (!s.intro||s.intro.t>.91);
       if (!model.visible) continue;
       const caught = T.MathUtils.smoothstep(s.fall, 0, 1.1);
       const stride = menu ? 0 : Math.sin(t * 13.2) * (1 - caught);

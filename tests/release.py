@@ -75,7 +75,7 @@ class Release(unittest.TestCase):
         self.wallet(0,['hero4','scarf'])
         self.assertEqual(self.call('hero',hero=4)['coins'],0)
         start=self.call('start')
-        self.assertEqual(start['version'],7)
+        self.assertEqual(start['version'],8)
         run=start['run']
         self.call('live',run=run,dist=2,hero=4,lane=0,height=0)
         self.call('live',run=run,dist=3,hero=4,lane=0,height=4.55,zone=8)
@@ -91,9 +91,9 @@ class Release(unittest.TestCase):
         for i in range(2):self.assertEqual(self.call('equip',hero=4,item='scarf')['coins'],17)
         replay=self.call('start',race=run)
         self.assertEqual(replay['ghost']['hero'],4)
-        self.assertEqual((replay['version'],replay['seed']),(7,start['seed']))
+        self.assertEqual((replay['version'],replay['seed']),(8,start['seed']))
         if not pg:
-            for version in (1,2,3,4,5,6):
+            for version in (1,2,3,4,5,6,7):
                 with self.db:
                     self.db.execute('UPDATE races SET version=? WHERE run=?',(version,run))
                 self.assertEqual(self.call('start',race=run)['version'],version)
@@ -154,6 +154,31 @@ class Release(unittest.TestCase):
         self.assertTrue(rows[-1]['me'])
         self.assertEqual(rows,self.call('leaderboard'))
         self.assertTrue(all(set(r)=={'name','place','best','me'} for r in rows))
+    def test_visibility(self):
+        # Only public attributes of nearby runners may cross a session boundary.
+        mine=self.key
+        self.call('register',name='A')
+        start=self.call('start')
+        payload=dict(run=start['run'],dist=10,lane=0,hero=0,zone=16)
+        self.call('live',**payload)
+        self.key=secrets.token_hex(32)
+        self.call('register',name='B')
+        with self.assertRaises(ValueError):self.call('live',**payload)
+        other=self.call('start')['run']
+        nearby=self.call('live',**dict(payload,run=other))
+        self.assertIn(start['run'],[row['id'] for row in nearby])
+        self.assertTrue(all('player' not in row and 'key' not in row for row in nearby))
+        away=self.call('live',**dict(payload,run=other,zone=15))
+        self.assertNotIn(start['run'],[row['id'] for row in away])
+        self.call('finish',run=other,dist=9,coins=0)
+        self.key=mine
+        self.call('finish',run=start['run'],dist=10,coins=0)
+        a=self.call('leaderboard')
+        self.key=secrets.token_hex(32)
+        self.call('profile')
+        b=self.call('leaderboard')
+        self.assertTrue(any(score['me'] for score in a))
+        self.assertFalse(any(score['me'] for score in b))
     def test_champion(self):
         self.call('register',name='Seyhan')
         p=self.call('legend',slug='efe')
@@ -185,7 +210,7 @@ class Release(unittest.TestCase):
                 self.call('register',name='Koşucu')
             self.key=a
             with self.assertRaises(ValueError): self.call('legend',slug='farmer')
-            with self.assertRaises(ValueError): self.call('season',district=4)
+            with self.assertRaises(ValueError): self.call('season',district=15)
             self.assertEqual(self.call('season',district=1)['selected'],1)
             self.assertEqual(self.call('season',district=2)['selected'],1)
             r=self.call('start',daily=True)
@@ -196,17 +221,22 @@ class Release(unittest.TestCase):
             self.assertEqual(prior['teams'][1]['best'],20)
             self.assertEqual(prior['daily'][0]['best'],20)
             code=self.call('room',op='new')['code']
+            with self.assertRaises(ValueError):self.call('room',op='join',code=code)
+            self.assertIsNone(self.call('room',op='poll',code=code)['wait'])
             with self.assertRaises(ValueError):self.call('start',room=code)
             self.key=b
             self.assertEqual(self.call('start',daily=True)['seed'],r['seed'])
             self.call('room',op='join',code=code)
             self.key=c
+            with self.assertRaises(ValueError):self.call('room',op='poll',code=code)
             with self.assertRaises(ValueError):self.call('room',op='join',code=code)
             self.key=b
             r2=self.call('start',room=code)
+            self.assertFalse(self.call('room',op='poll',code=code)['ready'])
             with self.assertRaises(ValueError):self.call('start',room=code)
             self.key=a
             r1=self.call('start',room=code)
+            self.assertTrue(self.call('room',op='poll',code=code)['ready'])
             self.assertEqual(r1['seed'],r2['seed'])
             self.assertEqual(r1['wait'],5)
             clock.return_value+=6

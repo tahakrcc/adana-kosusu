@@ -94,6 +94,23 @@ export function festival({actors,scene,chase,segments,catalog,material,box,signb
     for(const name of ['signature','fular','canta'])a.getObjectByName(name).visible=false;
     return a;
   }
+  const banner=group(),ad=group();
+  box(banner,0,1.95,0,.07,3.9,.07,'#182432');
+  box(ad,0,1.1,0,.15,2.2,.15,'#2d3d42');
+  function placard(root,value,ink,paper){
+    if(root.name===value)return;
+    root.name=value;
+    const last=root.children[1];
+    if(last){root.remove(last);last.geometry.dispose();last.material.map.dispose();last.material.dispose()}
+    signboard(root,value,root===ad?2.3:3.55,0,3.12,.95,ink,paper)
+  }
+  const aunt=group(),thrower=person(1,aunt);
+  const shoe=new T.Group();
+  const sole=new T.Mesh(round,material('#eb3547'));sole.scale.set(.26,.062,.49);shoe.add(sole);
+  const band=new T.Mesh(new T.TorusGeometry(.212,.065,8,16,pi),material('#fff1ae'));band.position.z=.1;shoe.add(band);
+  catalog.slipper=shoe;
+  const puddle=new T.Mesh(round,new T.MeshStandardMaterial({color:'#46c5fe',transparent:true,opacity:.78}));
+  puddle.scale.set(.76,.022,1.6);catalog.rain=puddle;
   catalog.tractor=tractor();
   const bale=batch();
   bale.box('#e9dbb9',0,.47,0,1.5,.9,.95);
@@ -178,6 +195,18 @@ export function festival({actors,scene,chase,segments,catalog,material,box,signb
     function put(g,f,x,a=0){
       if(f< -13||f>68)return;
       g.visible=true;g.rotation.y=a;place(g,f,x);
+    }
+    if(s.run.flag&&zone!==10){
+      placard(banner,'🏆 '+s.run.flag,'#152b37','#ffc848');
+      put(banner,42-local,4.7,-.32)
+    }
+    if(s.run.sponsor&&![0,9,10].includes(zone)){
+      placard(ad,'REKLAM • '+s.run.sponsor,'#fff1c7','#124553');
+      put(ad,259-local,4.75,-.57)
+    }
+    if(k==='slipper'){
+      put(aunt,delta+1,e.side*2.95,-e.side*1.2);
+      thrower.getObjectByName('arm1_1').rotation.x=-1.7+Math.cos(delta*.16)*.9;
     }
     if(k==='chair')put(stool,delta,e.side*3.03);
     if(k==='hose'){

@@ -39,7 +39,7 @@ class Game(SimpleHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path == "/":
             self.path = "/adana-kosusu.html"
-        elif path not in {"/adana-kosusu.html"} and path not in {
+        elif path not in {"/adana-kosusu.html","/yonetim.html"} and path not in {
                 "/assets/"+p.name for p in (ROOT/"assets").iterdir() if p.is_file()}:
             return self.send_error(404)
         super().do_GET()
@@ -80,6 +80,9 @@ if __name__=="__main__":
     parser.add_argument("--bind", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8173)
     parser.add_argument("--db", default=str(ROOT / ".game-data" / "players.sqlite"))
+    parser.add_argument("--built",action="store_true",help="Use local public/ assets from node build.mjs")
     args = parser.parse_args()
+    if args.built:
+        ROOT=ROOT/"public"
     setup(args.db)
     ThreadingHTTPServer((args.bind,args.port),Game).serve_forever()

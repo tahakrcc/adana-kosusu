@@ -67,7 +67,7 @@ const gameSound=(()=>{
    if(nextBeat>ctx.currentTime+.09)return;
    mix();
    const position=beat%9;
-   const pitch=220*Math.pow(2,(tune[beat%tune.length]+[0,5,0,-5,3,-2,5,2,7,3,-3][zone])/12);
+   const pitch=220*Math.pow(2,(tune[beat%tune.length]+[0,5,0,-5,3,-2,5,2,7,3,-3,5,3,0,-2,5,7][zone])/12);
    if(position===0||position===4||position===6)tone(nextBeat,128,.48,.22,'sine',47);
    if(position===2||position===8)tone(nextBeat,820,.095,.074,'triangle',320);
    if(beat%36<27||position%2===0){
@@ -213,6 +213,16 @@ const gameSound=(()=>{
      },i*58);
    }
  }
- return {shout,get mixer(){return master},signature,clang,unlock,play,ding,horn,voice,quietVoice,bridge,stop,setEnabled,levels,setLevel,score,
+ let motorBeat=-1;
+ function motor(n,speed){
+   if(!enabled||!ctx||n===motorBeat)return;motorBeat=n;
+   tone(ctx.currentTime,44+speed*2.5,.043,.24,'sawtooth',49+speed*2.5);
+ }
+ function event01(k){
+   if(!enabled||!ctx)return;
+   const notes={beat:[164],slipper:[740,355],rain:[540,410,310],drum:[116,440,466,523,110,466,440],dance:[392,415,493,523,493],convoy:[392,523,659,523],melon:[140,110,80],heat:[587,370]};
+   notes[k]?.forEach((p,i)=>tone(ctx.currentTime+i*.143,p,.125,.20,p<180?'sine':'triangle',p<180?50:p*1.02))
+ }
+ return {event01,motor,shout,get mixer(){return master},signature,clang,unlock,play,ding,horn,voice,quietVoice,bridge,stop,setEnabled,levels,setLevel,score,
    speaking:()=>Boolean(speakingClip||speech)};
 })();

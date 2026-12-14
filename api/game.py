@@ -3,6 +3,8 @@ import hashlib
 import json
 import os
 import threading
+import time
+import presence01
 from http import HTTPStatus
 from urllib.parse import parse_qs
 import psycopg
@@ -12,8 +14,29 @@ from gamecore import handle_game, identity, SCHEMA
 _lock = threading.Lock()
 _pool = None
 
+_boards = {}
+_board_lock = threading.Lock()
+
+def invalidate():
+    with _board_lock:
+        _boards.clear()
+
 class Database:
+    def snapshot(self, tag, fetch):
+        now = time.monotonic()
+        with _board_lock:
+            hit = _boards.get(tag)
+            if hit and now < hit[0]:
+                return hit[1]
+        rows = tuple(fetch())
+        with _board_lock:
+            if len(_boards) >= 16:
+                _boards.clear()
+            _boards[tag] = (now + 5, rows)
+        return rows
+
     postgres = True
+    cache_presence = True
     def __init__(self, connection):
         self.connection = connection
     def execute(self, sql, values=()):
@@ -33,7 +56,7 @@ def pool():
             try:
                 with db.connection() as conn:
                     conn.execute("SELECT pg_advisory_xact_lock(190101)")
-                    if not conn.execute("SELECT to_regclass('results')").fetchone()[0]:
+                    if not conn.execute("SELECT to_regclass('ig_visits')").fetchone()[0]:
                         for stmt in SCHEMA.split(';'):
                             if stmt.strip(): conn.execute(stmt)
             except Exception:
@@ -57,15 +80,27 @@ def app(environ, start_response):
         return reply(401,{"error":str(e)})
     try:
         action=parse_qs(environ.get("QUERY_STRING",""),max_num_fields=3).get("action",[""])[0]
-        if action not in {"profile","resume","register","code","redeem","name","leaderboard","equip","hero","start","finish","live","season","room","legend"}:
+        if action not in {"promo","garage","community","portrait","admin","ig","tuning","profile","resume","register","code","redeem","name","leaderboard","equip","hero","start","finish","live","season","room","legend"}:
             return reply(404,{"error":"Geçersiz işlem."})
         size=int(environ.get("CONTENT_LENGTH") or 0)
         if not 0<size<100000 or environ.get("CONTENT_TYPE","").split(';')[0]!="application/json":
             return reply(400,{"error":"Geçersiz istek."})
         data=json.loads(environ["wsgi.input"].read(size))
         key=hashlib.sha256(token.encode()).hexdigest()
+        if not isinstance(data,dict): raise ValueError("Geçersiz istek.")
+        if action=="live":
+            return reply(200,presence01.live(pool(),Database,key,data))
         with pool().connection() as conn:
             result=handle_game("/api/"+action,Database(conn),key,data)
+        if action in ("finish","name","register"):
+            invalidate()
+        if action=="finish":
+            presence01.cleanup(data['run'])
+        if action=="room" and isinstance(result,dict) and "_peer" in result:
+            rid=result.pop("_peer")
+            if rid and result.get("score") is None:
+                pos=presence01.opponent(rid)
+                if pos and time.time()-pos[0]<8:result["live"]=pos[1]
         return reply(200,result)
     except (KeyError,TypeError,OverflowError,UnicodeError,json.JSONDecodeError):
         return reply(400,{"error":"Geçersiz istek."})

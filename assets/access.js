@@ -54,6 +54,8 @@ function copyAction(ui, label, text) {
 }
 function cleanLink() {
   const url = new URL('/', location.origin);
+  if(new URLSearchParams(location.search).get('test')==='01')url.searchParams.set('test','01');
+  if(instagram||new URLSearchParams(location.search).get('utm_source')==='instagram')url.searchParams.set('utm_source','instagram');
   if (/^[A-F0-9]{8}$/.test(invitation)) url.searchParams.set('duel',invitation);
   if (/^[a-f0-9]{32}$/.test(challenge)) url.searchParams.set('race', challenge);
   return url;

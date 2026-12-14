@@ -19,6 +19,14 @@ SPECIAL = {"cap01":0, "flowers":1, "samovar":2, "wings":3, "pepper":4}
 RANKS = ("Çaylak", "Mahalle Çocuğu", "Delikanlı", "Mahalle Abisi", "Adana Efsanesi")
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS campaigns(kind TEXT PRIMARY KEY,label TEXT,expires DOUBLE PRECISION);
+CREATE TABLE IF NOT EXISTS reviewed(run TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS ig_visits(player TEXT,day INTEGER,PRIMARY KEY(player,day));
+CREATE TABLE IF NOT EXISTS schools(player TEXT,week INTEGER,school INTEGER,PRIMARY KEY(player,week));
+CREATE TABLE IF NOT EXISTS submissions(player TEXT PRIMARY KEY,ref TEXT UNIQUE,handle TEXT,photo TEXT,hero INTEGER,created DOUBLE PRECISION,status TEXT);
+CREATE TABLE IF NOT EXISTS garage(player TEXT PRIMARY KEY,plate TEXT,paint TEXT);
+CREATE TABLE IF NOT EXISTS promos(code TEXT PRIMARY KEY,reward TEXT,expires DOUBLE PRECISION,remaining INTEGER);
+CREATE TABLE IF NOT EXISTS promo_claims(player TEXT,code TEXT,PRIMARY KEY(player,code));
 CREATE TABLE IF NOT EXISTS players(
  id TEXT PRIMARY KEY,name TEXT NOT NULL,coins INTEGER DEFAULT 0,best INTEGER DEFAULT 0,
  owned TEXT DEFAULT '[]',equipped TEXT DEFAULT '',xp INTEGER DEFAULT 0,named INTEGER DEFAULT 0,
@@ -46,7 +54,7 @@ CREATE INDEX IF NOT EXISTS nearby ON presence(updated,distance);
 CREATE INDEX IF NOT EXISTS runs_player ON runs(player,started);
 """
 
-DISTRICTS = ("Seyhan", "Yüreğir", "Çukurova", "Sarıçam")
+DISTRICTS = ("Seyhan", "Yüreğir", "Çukurova", "Sarıçam", "Ceyhan","Kozan","Aladağ","Feke","İmamoğlu","Karaisalı","Karataş","Pozantı","Saimbeyli","Tufanbeyli","Yumurtalık")
 # The two bonus runners share skeletons and apparel with their base characters.
 LEGENDS = {"efe": (0, 0), "pilot": (0, 650), "farmer": (2, 1250)}
 
@@ -54,26 +62,46 @@ def calendar(now):
     day = int((now + 10800) // 86400)
     return day, day - (day + 3) % 7  # Istanbul, Monday
 
+def board_rows(db,tag,fetch):
+    return db.snapshot(tag,fetch) if hasattr(db,'snapshot') else tuple(fetch())
+
 def tops(db, key, day, week, daily=False, limit=50):
     col, period = ("day", day) if daily else ("week", week)
     cond = " AND daily=1" if daily else ""
-    rows = db.execute(f"""SELECT p.name,s.distance,s.hero,s.legend,s.player=? FROM
+    rows = board_rows(db,(col,period,limit),lambda: db.execute(f"""SELECT p.name,s.distance,s.hero,s.legend,s.player FROM
         (SELECT a.*,ROW_NUMBER() OVER(PARTITION BY player ORDER BY distance DESC,run) AS n
          FROM results a WHERE {col}=? AND distance>0{cond}) s JOIN players p ON p.id=s.player
-        WHERE s.n=1 ORDER BY s.distance DESC,p.name,p.id LIMIT ?""", (key,period,limit))
-    return [dict(name=name,best=m,hero=h,legend=l,place=i,me=bool(me))
+        WHERE s.n=1 ORDER BY s.distance DESC,p.name,p.id LIMIT ?""", (period,limit)))
+    return [dict(name=name,best=m,hero=h,legend=l,place=i,me=me==key)
             for i,(name,m,h,l,me) in enumerate(rows,1)]
 
 def season(db,key,now):
     day,week = calendar(now)
     selection = db.execute("SELECT district FROM districts WHERE player=? AND week=?", (key,week)).fetchone()
-    teams = [dict(name=name,best=0,count=0) for name in DISTRICTS]
-    for i,total,n in db.execute("""SELECT d.district,SUM(b.m),COUNT(*) FROM districts d JOIN
-            (SELECT player,MAX(distance) m FROM results WHERE week=? AND distance>0 GROUP BY player) b
-            ON b.player=d.player WHERE d.week=? GROUP BY d.district""",(week,week)):
-        teams[i].update(best=total,count=n)
+    teams=teams_for(db,week)
     return dict(selected=selection[0] if selection else None,teams=teams,
         daily=tops(db,key,day,week,True),weekly=tops(db,key,day,week),day=day,week=week)
+
+def poll_room(db,device,code,now):
+    if not isinstance(code,str) or not re.fullmatch('[A-F0-9]{8}',code):
+        raise ValueError("Düello kodu 8 karakter olmalı.")
+    row=db.execute("""WITH viewer AS (SELECT COALESCE(
+        (SELECT player FROM player_devices WHERE device=?),?) AS id)
+        SELECT d.created,d.kickoff,d.guest,p.name,s.distance,q.distance,q.updated,e.run
+        FROM duels d JOIN viewer v ON v.id=d.host OR v.id=d.guest
+        JOIN players me ON me.id=v.id AND me.named=1
+        LEFT JOIN players p ON p.id=CASE WHEN v.id=d.host THEN d.guest ELSE d.host END
+        LEFT JOIN entries e ON e.player=p.id AND e.room=d.code
+        LEFT JOIN results s ON s.run=e.run
+        LEFT JOIN presence q ON q.player=p.id AND q.run=e.run
+        WHERE d.code=?""",(device,device,code)).fetchone()
+    if not row or now-row[0]>(3600 if row[2] else 600):
+        raise ValueError("Oda kapalı veya süresi doldu.")
+    _,kickoff,_,name,score,distance,updated,rid=row
+    result=dict(code=code,wait=kickoff-now if kickoff else None,opponent=name,
+                ready=bool(rid),score=score,live=distance if updated and now-updated<8 else None)
+    if rid and getattr(db,"cache_presence",False):result["_peer"]=rid
+    return result
 
 def room(db,key,d,now):
     op=d.get('op')
@@ -89,7 +117,8 @@ def room(db,key,d,now):
     r=db.execute("SELECT host,guest,created,kickoff,seed FROM duels WHERE code=?"+suffix,(code,)).fetchone()
     if not r or now-r[2]>(3600 if r[1] else 600): raise ValueError("Oda kapalı veya süresi doldu.")
     host,guest,created,kickoff,seed=r
-    if op=='join' and not guest and key!=host:
+    if op=='join' and key==host:raise ValueError('Kendi odana katılamazsın. Kodu arkadaşına gönder.')
+    if op=='join' and not guest:
         guest=key
         kickoff=now+5
         db.execute("UPDATE duels SET guest=?,kickoff=? WHERE code=?",(guest,kickoff,code))
@@ -105,13 +134,15 @@ def room(db,key,d,now):
     rival=guest if host==key else host
     other=None
     if rival:
-        other=db.execute("""SELECT p.name,s.distance,q.distance,q.updated FROM players p
+        other=db.execute("""SELECT p.name,s.distance,q.distance,q.updated,e.run FROM players p
             LEFT JOIN entries e ON e.player=p.id AND e.room=?
             LEFT JOIN results s ON s.run=e.run LEFT JOIN presence q ON q.run=e.run
             WHERE p.id=?""",(code,rival)).fetchone()
-    return dict(code=code,wait=None if not kickoff else kickoff-now,
+    response=dict(code=code,wait=None if not kickoff else kickoff-now,
         opponent=other[0] if other else None,score=other[1] if other else None,
         live=other[2] if other and other[3] and now-other[3]<8 else None)
+    if getattr(db,"cache_presence",False) and other:response["_peer"]=other[4]
+    return response
 
 
 def identity(value):
@@ -121,9 +152,9 @@ def identity(value):
 
 def ranking(db,key):
     # The private player identifier never leaves the server.
-    rows = list(db.execute("""SELECT name,best,id=? AS mine FROM players
-            WHERE best>0 AND named=1 ORDER BY best DESC,name,id LIMIT 50""",(key,)))
-    scores = [dict(place=i,name=n,best=b,me=bool(m)) for i,(n,b,m) in enumerate(rows,1)]
+    rows = board_rows(db,"general",lambda: db.execute("""SELECT name,best,id FROM players
+            WHERE best>0 AND named=1 ORDER BY best DESC,name,id LIMIT 50"""))
+    scores = [dict(place=i,name=n,best=b,me=m==key) for i,(n,b,m) in enumerate(rows,1)]
     if len(rows)==50 and not any(r['me'] for r in scores):
         n,b=db.execute("SELECT name,best FROM players WHERE id=?",(key,)).fetchone()
         if b>0:
@@ -140,7 +171,9 @@ def profile(db, key):
         outfits[i] = dict(equipped=acc, jersey=kit)
     equipped, jersey = outfits[hero]["equipped"], outfits[hero]["jersey"]
     legend=db.execute("SELECT slug FROM legends WHERE player=?",(key,)).fetchone()
-    return dict(legend=legend[0] if legend else '',unlocks={k:m for k,(h,m) in LEGENDS.items()},outfits=outfits, xp=xp, rank=RANKS[min(4,xp//1000)], name=name, coins=coins, best=best, owned=json.loads(owned), equipped=equipped, jersey=jersey, prices=SHOP, named=bool(named), hero=hero, heroPrices=HEROES)
+    district=db.execute("SELECT district FROM districts WHERE player=? AND week=?",(key,calendar(time.time())[1])).fetchone()
+    car=db.execute("SELECT plate,paint FROM garage WHERE player=?",(key,)).fetchone() or ("01 AK 01","cream")
+    return dict(car=dict(plate=car[0],paint=car[1]),district=DISTRICTS[district[0]] if district else "",legend=legend[0] if legend else '',unlocks={k:m for k,(h,m) in LEGENDS.items()},outfits=outfits, xp=xp, rank=RANKS[min(4,xp//1000)], name=name, coins=coins, best=best, owned=json.loads(owned), equipped=equipped, jersey=jersey, prices=SHOP, named=bool(named), hero=hero, heroPrices=HEROES)
 
 def trace_json(trace, distance):
     if not isinstance(trace,list) or len(trace)>1800:
@@ -209,6 +242,8 @@ def redeem_code(db, device, raw, now):
 def handle_game(route, db, key, d):
     if not isinstance(d,dict): raise ValueError("Geçersiz istek.")
     now = time.time()
+    if route=="/api/admin":return dashboard(db,d,now)
+    if route=="/api/room" and d.get("op")=="poll":return poll_room(db,key,d.get("code"),now)
     device = db.execute("SELECT player FROM player_devices WHERE device=?", (key,)).fetchone()
     if route == "/api/redeem":
         if device:
@@ -226,13 +261,39 @@ def handle_game(route, db, key, d):
     lock = " FOR UPDATE" if getattr(db,"postgres",False) and route!="/api/leaderboard" else ""
     if not db.execute("SELECT 1 FROM players WHERE id=?"+lock,(key,)).fetchone():
         raise ValueError("Oyuncu bulunamadı.")
-    if route in ("/api/season","/api/room","/api/legend"):
+    if route=="/api/ig":
+        db.execute('INSERT INTO ig_visits VALUES(?,?) ON CONFLICT(player,day) DO NOTHING',(key,calendar(now)[0]))
+        return {}
+    if route=="/api/community":return community(db,key,d,now)
+    if route=="/api/portrait":raise ValueError("Topluluk koşucuları kaldırıldı.")
+    if route=="/api/tuning":
+        p=profile(db,key)
+        purchase(db,key,p,"trackKit",150,d.get("price"))
+        return profile(db,key)
+    if route=="/api/garage":
+        paint=str(d.get('paint'))
+        plate=' '.join(str(d.get('plate')).upper().split())
+        costs=dict(cream=0,red=90,blue=90,black=120)
+        if paint not in costs or not re.fullmatch('01 [A-Z]{1,3} [0-9]{2,4}',plate):
+            raise ValueError('Örnek plaka 01 AK 01')
+        if costs[paint]:
+            purchase(db,key,profile(db,key),'paint_'+paint,costs[paint],d.get('price'))
+        db.execute("INSERT INTO garage VALUES(?,?,?) ON CONFLICT(player) DO UPDATE SET plate=excluded.plate,paint=excluded.paint",(key,plate,paint))
+        return profile(db,key)
+    if route=="/api/promo":
+        return claim(db,key,d,now)
+    if route=="/api/room":
+        if d.get("op") not in ("new","join","cancel"): raise ValueError("Geçersiz oda işlemi.")
+        if not db.execute("SELECT 1 FROM players WHERE id=? AND named=1",(key,)).fetchone():
+            raise ValueError("Önce oyuncu adını gir.")
+        return room(db,key,d,now)
+    if route in ("/api/season","/api/legend"):
         p=profile(db,key)
         if not p["named"]: raise ValueError("Önce oyuncu adını gir.")
         if route=="/api/season":
             if "district" in d:
                 index=d["district"]
-                if type(index)!=int or not 0<=index<4: raise ValueError("Geçersiz ilçe.")
+                if type(index)!=int or not 0<=index<len(DISTRICTS): raise ValueError("Geçersiz ilçe.")
                 db.execute("INSERT INTO districts VALUES(?,?,?) ON CONFLICT(player,week) DO NOTHING",(key,calendar(now)[1],index))
             return season(db,key,now)
         if route=="/api/legend":
@@ -242,8 +303,6 @@ def handle_game(route, db, key, d):
             db.execute("INSERT INTO legends VALUES(?,?) ON CONFLICT(player) DO UPDATE SET slug=excluded.slug",(key,slug))
             db.execute("UPDATE players SET hero=? WHERE id=?",(LEGENDS[slug][0],key))
             return profile(db,key)
-        if d.get("op") not in ("new","join","poll","cancel"): raise ValueError("Geçersiz oda işlemi.")
-        return room(db,key,d,now)
     if route == "/api/code":
         return issue_code(db,key,d.get("kind"),now)
     if route in ("/api/name","/api/register"):
@@ -259,13 +318,13 @@ def handle_game(route, db, key, d):
         return ranking(db,key)
     elif route == "/api/equip":
         item=d["item"]; p=profile(db,key)
-        if not isinstance(item,str) or (item and item not in SHOP): raise ValueError("Aksesuar bulunamadı.")
+        if not isinstance(item,str) or (item and item not in SHOP and not(item in REWARDS and item in p["owned"])): raise ValueError("Aksesuar bulunamadı.")
         if d.get("hero",p["hero"])!=p["hero"] or SPECIAL.get(item,p["hero"])!=p["hero"]:
             raise ValueError("Önce bu koşucuyu seç.")
         if p["legend"] == "efe": raise ValueError("Efe’nin şampiyon kıyafeti sabit.")
-        if item:
+        if item in SHOP:
             purchase(db, key, p, item, SHOP[item], d.get("price"))
-        column="jersey" if item in ("demir","adanaspor") or (not item and d.get("slot")=="jersey") else "equipped"
+        column="jersey" if item in ("demir","adanaspor",*REWARDS) or (not item and d.get("slot")=="jersey") else "equipped"
         outfit=p["outfits"][p["hero"]]
         outfit[column]=item
         db.execute("INSERT INTO outfits VALUES(?,?,?,?) ON CONFLICT(player,hero) DO UPDATE SET accessory=excluded.accessory,jersey=excluded.jersey",
@@ -282,7 +341,7 @@ def handle_game(route, db, key, d):
         if not named: raise ValueError("Önce oyuncu adını gir.")
         recent=db.execute("SELECT COUNT(*) FROM runs WHERE player=? AND started>?",(key,now-60)).fetchone()[0]
         if recent>=30: raise ValueError("Lütfen biraz bekle.")
-        version=7
+        version=8
         seed=secrets.randbits(31) + (2**31 if d.get("intro") else 0)
         ghost=None
         daily=d.get("daily") is True
@@ -290,13 +349,13 @@ def handle_game(route, db, key, d):
         day,week=calendar(now)
         kickoff=now
         if sum(map(bool,(daily,code,d.get("race"))))>1: raise ValueError("Tek bir yarış seç.")
-        if daily: seed=int.from_bytes(hashlib.sha256(f"Adana7/{day}".encode()).digest()[:4],"big")&0x7fffffff
+        if daily: seed=int.from_bytes(hashlib.sha256(f"Adana8/{day}".encode()).digest()[:4],"big")&0x7fffffff
         if code: seed,kickoff=room(db,key,dict(op="start",code=code),now)
         if d.get("race"):
             if not isinstance(d["race"],str) or not re.fullmatch("[a-f0-9]{32}",d["race"]):
                 raise ValueError("Geçersiz yarış bağlantısı.")
             ref=db.execute("""SELECT r.seed,r.hero,r.trace,p.name,r.turns,r.version,e.legend FROM races r JOIN runs u ON u.id=r.run LEFT JOIN entries e ON e.run=r.run
-                JOIN players p ON p.id=u.player WHERE r.run=? AND r.version IN (1,2,3,4,5,6,7) AND u.done=1""",(d["race"],)).fetchone()
+                JOIN players p ON p.id=u.player WHERE r.run=? AND r.version IN (1,2,3,4,5,6,7,8) AND u.done=1""",(d["race"],)).fetchone()
             if not ref or not ref[2]:
                 raise ValueError("Yarış kaydı bulunamadı.")
             seed,hero,trace,name,turns,version,look=ref
@@ -308,7 +367,9 @@ def handle_game(route, db, key, d):
         legend=db.execute("SELECT slug FROM legends WHERE player=?",(key,)).fetchone()
         db.execute("INSERT INTO entries VALUES(?,?,?,?,?)",(run,key,code,int(daily),legend[0] if legend else ''))
         champions=tops(db,key,day,week-7,limit=1) or tops(db,key,day,week,limit=1)
-        return {"wait":kickoff-now,"fixed":bool(daily or code),"champion":champions[0] if champions else None,"run":run,"version":version,"seed":seed,"ghost":ghost,"hero":active_hero}
+        leader=max(board_rows(db,('district',week-7),lambda:teams_for(db,week-7)),key=lambda t:t['best'])
+        live=campaign(db,now)
+        return {"sponsor":live.get("sponsor"),"festival":live.get("festival"),"flag":leader['name'] if leader['best'] else '',"wait":kickoff-now,"fixed":bool(daily or code),"champion":champions[0] if champions else None,"run":run,"version":version,"seed":seed,"ghost":ghost,"hero":active_hero}
     elif route in ("/api/finish","/api/live"):
         run=d["run"]
         if not isinstance(run,str) or not re.fullmatch("[a-f0-9]{32}",run):raise ValueError("Geçersiz koşu.")
@@ -357,7 +418,7 @@ def handle_game(route, db, key, d):
             db.execute("INSERT INTO presence VALUES(?,?,?,?,?,?) ON CONFLICT(player) DO UPDATE SET run=excluded.run,updated=excluded.updated,distance=excluded.distance,lane=excluded.lane,hero=excluded.hero",(key,run,now,dist,lane,hero))
             zone=int(d.get("zone",0))
             height=float(d.get("height",0))
-            if not 0<=zone<=10 or not 0<=height<=6: raise ValueError("Geçersiz yükseklik.")
+            if not 0<=zone<=16 or not 0<=height<=6: raise ValueError("Geçersiz yükseklik.")
             db.execute("INSERT INTO locations(player,zone,height) VALUES(?,?,?) ON CONFLICT(player) DO UPDATE SET zone=excluded.zone,height=excluded.height",(key,zone,height))
             if d.get("duel"):
                 rival=db.execute("""SELECT t.run,p.name,r.hero,t.legend,s.distance,q.distance,q.lane,l.height,q.updated
@@ -375,3 +436,111 @@ def handle_game(route, db, key, d):
     else: raise ValueError("Bilinmeyen işlem.")
     return profile(db,key)
 
+
+REWARDS=('sun','night','gold')
+
+def claim(db,key,d,now):
+    code=str(d.get('code','')).strip().upper()
+    p=profile(db,key)
+    if not p['named'] or not re.fullmatch('[A-Z0-9]{5,24}',code):
+        raise ValueError('Kodu kontrol et.')
+    if db.execute('SELECT 1 FROM promo_claims WHERE player=? AND code=?',(key,code)).fetchone():
+        raise ValueError('Bu kodu zaten kullandın.')
+    row=db.execute('UPDATE promos SET remaining=remaining-1 WHERE code=? AND remaining>0 AND expires>? RETURNING reward',(code,now)).fetchone()
+    if not row: raise ValueError('Kod geçersiz, süresi veya kontenjanı bitti.')
+    reward=row[0]
+    if reward in p['owned']: raise ValueError('Bu forma zaten dolabında.')
+    db.execute('INSERT INTO promo_claims VALUES(?,?)',(key,code))
+    db.execute('UPDATE players SET owned=? WHERE id=?',(json.dumps(p['owned']+[reward]),key))
+    return dict(player=profile(db,key),reward=reward)
+
+SCHOOLS=('Çukurova Üniversitesi','Adana Alparslan Türkeş BTÜ','Adana Anadolu Lisesi','Adana Fen Lisesi','Adana Erkek Lisesi','Adana Kız Lisesi')
+def teams_for(db,week,school=False):
+    table,col,names=('schools','school',SCHOOLS) if school else ('districts','district',DISTRICTS)
+    teams=[dict(name=name,best=0,count=0) for name in names]
+    for i,total,n in db.execute(f"""SELECT d.{col},SUM(b.m),COUNT(*) FROM {table} d JOIN
+        (SELECT player,MAX(distance) m FROM results WHERE week=? AND distance>0 GROUP BY player) b
+        ON b.player=d.player WHERE d.week=? GROUP BY d.{col}""",(week,week)):
+        teams[i].update(best=total,count=n)
+    return teams
+
+def podium(db,key,week):
+    top=db.execute("""SELECT r.player,p.name,MAX(r.distance) AS m FROM results r JOIN players p ON r.player=p.id
+        WHERE r.week=? AND r.distance>0 GROUP BY r.player,p.name ORDER BY m DESC,p.name,r.player LIMIT 1""",(week-7,)).fetchone()
+    return dict(name=top[1],best=top[2],mine=top[0]==key) if top else None
+
+def community(db,key,d,now):
+    day,week=calendar(now)
+    p=profile(db,key)
+    if not p['named']:raise ValueError('Önce isim seç.')
+    op=d.get('op')
+    if op=='apply':raise ValueError('Başvurular kapandı.')
+    if op=='withdraw': db.execute('DELETE FROM submissions WHERE player=?',(key,))
+    if op=='school':
+        i=d.get('school')
+        if type(i)!=int or not 0<=i<len(SCHOOLS):raise ValueError('Okul bulunamadı.')
+        db.execute('INSERT INTO schools VALUES(?,?,?) ON CONFLICT(player,week) DO NOTHING',(key,week,i))
+    champ=podium(db,key,week)
+    if op=='prize':
+        if not champ or not champ['mine']:raise ValueError('Bu ödül geçen haftanın liderine ait.')
+        if 'gold' not in p['owned']:
+            db.execute('UPDATE players SET owned=? WHERE id=?',(json.dumps(p['owned']+['gold']),key))
+    chosen=db.execute('SELECT school FROM schools WHERE player=? AND week=?',(key,week)).fetchone()
+    submission=db.execute('SELECT status FROM submissions WHERE player=?',(key,)).fetchone()
+    return dict(schools=teams_for(db,week,True),selected=chosen[0] if chosen else None,
+        status=submission[0] if submission else None,champ=champ)
+
+def campaign(db,now):
+    return dict(db.execute("SELECT kind,label FROM campaigns WHERE expires>?",(now,)))
+
+def dashboard(db,d,now):
+    import os
+    secret=os.environ.get('ADANA_ADMIN_KEY','')
+    given=str(d.get('admin',''))
+    if len(secret)<32 or not secrets.compare_digest(secret.encode(),given.encode()):
+        raise ValueError('Yönetici erişimi kapalı veya anahtar yanlış.')
+    op=d.get('op','list')
+    if op=='create':
+        code=str(d.get('code','')).strip().upper()
+        reward=d.get('reward')
+        hours=int(d.get('hours',0))
+        count=int(d.get('count',0))
+        if reward not in ('sun','night') or not 1<=hours<=744 or not 1<=count<=100000 or not re.fullmatch('[A-Z0-9]{5,24}',code):
+            raise ValueError('5–24 harf/rakam, 1–744 saat ve geçerli adet gir.')
+        if not db.execute("INSERT INTO promos VALUES(?,?,?,?) ON CONFLICT(code) DO NOTHING RETURNING code",
+                          (code,reward,now+3600*hours,count)).fetchone():
+            raise ValueError('Bu kod daha önce kullanılmış.')
+    elif op=='stop':
+        db.execute('UPDATE promos SET remaining=0 WHERE code=?',(str(d.get('code')),))
+    elif op in ('approve','reject'):
+        db.execute("UPDATE submissions SET status=?,photo=CASE WHEN ?=1 THEN '' ELSE photo END WHERE ref=?",
+                   ('approved' if op=='approve' else 'rejected',int(op=='reject'),str(d.get('ref'))))
+    elif op=='inspect':
+        p=db.execute("SELECT photo FROM submissions WHERE ref=?",(str(d.get('ref')),)).fetchone()
+        if not p:raise ValueError('Başvuru artık yok.')
+        return dict(photo=p[0])
+    elif op in ('campaign','clear'):
+        k=d.get('kind')
+        if k not in ('sponsor','festival'):raise ValueError('Geçersiz alan.')
+        if op=='clear':db.execute('DELETE FROM campaigns WHERE kind=?',(k,))
+        else:
+            label=' '.join(str(d.get('label','')).split())
+            hours=int(d.get('hours',0))
+            if not 1<=len(label)<=32 or not 1<=hours<=744:raise ValueError('Başlık ve süre gerekli.')
+            db.execute('INSERT INTO campaigns VALUES(?,?,?) ON CONFLICT(kind) DO UPDATE SET label=excluded.label,expires=excluded.expires',
+                       (k,label,now+3600*hours))
+    elif op=='review':
+        db.execute('INSERT INTO reviewed VALUES(?) ON CONFLICT(run) DO NOTHING',(str(d.get('run')),))
+    elif op!='list': raise ValueError('İşlem bulunamadı.')
+    day=calendar(now)[0]
+    def n(q,*args):return db.execute(q,args).fetchone()[0]
+    metrics={'Çevrimiçi • 30 sn':n('SELECT COUNT(*) FROM presence WHERE updated>?',now-30),
+             'Bugün koşan':n('SELECT COUNT(DISTINCT player) FROM runs WHERE started>=?',day*86400-10800),
+             'Instagram • bugün':n('SELECT COUNT(*) FROM ig_visits WHERE day=?',day),
+             'Kayıtlı':n('SELECT COUNT(*) FROM players WHERE named=1')}
+    codes=list(db.execute('SELECT code,reward,expires,remaining FROM promos ORDER BY expires DESC LIMIT 60'))
+    entries=list(db.execute("SELECT ref,handle,status FROM submissions WHERE status!='rejected' ORDER BY created DESC LIMIT 50"))
+    flagged=list(db.execute("""SELECT p.name,r.distance,r.run FROM results r JOIN players p ON p.id=r.player
+       LEFT JOIN reviewed v ON v.run=r.run WHERE v.run IS NULL AND r.distance>5000
+       ORDER BY r.distance DESC LIMIT 30"""))
+    return dict(metrics=metrics,codes=codes,entries=entries,flagged=flagged,live=campaign(db,now))

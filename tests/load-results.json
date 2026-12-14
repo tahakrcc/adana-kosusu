@@ -1,0 +1,330 @@
+{
+  "baseline": [
+    {
+      "players": 50,
+      "duel": false,
+      "total": 150,
+      "errors": 0,
+      "late": 0,
+      "p50": 9.3,
+      "p95": 11.4,
+      "seconds": 5.11
+    },
+    {
+      "players": 100,
+      "duel": false,
+      "total": 300,
+      "errors": 0,
+      "late": 0,
+      "p50": 6.4,
+      "p95": 7.9,
+      "seconds": 5.12
+    },
+    {
+      "players": 250,
+      "duel": false,
+      "total": 750,
+      "errors": 0,
+      "late": 0,
+      "p50": 3.9,
+      "p95": 4.7,
+      "seconds": 5.13
+    },
+    {
+      "players": 500,
+      "duel": false,
+      "total": 1500,
+      "errors": 0,
+      "late": 0,
+      "p50": 3.0,
+      "p95": 3.7,
+      "seconds": 5.13
+    },
+    {
+      "players": 1000,
+      "duel": false,
+      "total": 3000,
+      "errors": 0,
+      "late": 744,
+      "p50": 1936.3,
+      "p95": 4632.9,
+      "seconds": 10.04
+    },
+    {
+      "players": 50,
+      "duel": true,
+      "total": 150,
+      "errors": 0,
+      "late": 0,
+      "p50": 5.2,
+      "p95": 6.1,
+      "seconds": 1.7
+    },
+    {
+      "players": 100,
+      "duel": true,
+      "total": 300,
+      "errors": 0,
+      "late": 0,
+      "p50": 3.4,
+      "p95": 3.9,
+      "seconds": 1.71
+    },
+    {
+      "players": 250,
+      "duel": true,
+      "total": 750,
+      "errors": 0,
+      "late": 0,
+      "p50": 2.2,
+      "p95": 3.3,
+      "seconds": 1.71
+    },
+    {
+      "players": 500,
+      "duel": true,
+      "total": 1500,
+      "errors": 0,
+      "late": 0,
+      "p50": 407.3,
+      "p95": 779.9,
+      "seconds": 2.53
+    },
+    {
+      "players": 1000,
+      "duel": true,
+      "total": 3000,
+      "errors": 0,
+      "late": 261,
+      "p50": 1989.2,
+      "p95": 3633.1,
+      "seconds": 5.52
+    }
+  ],
+  "postgres_only": [
+    {
+      "players": 50,
+      "duel": false,
+      "total": 150,
+      "errors": 0,
+      "late": 0,
+      "p50": 8.6,
+      "p95": 11.0,
+      "seconds": 5.11
+    },
+    {
+      "players": 100,
+      "duel": false,
+      "total": 300,
+      "errors": 0,
+      "late": 0,
+      "p50": 6.4,
+      "p95": 8.2,
+      "seconds": 5.12
+    },
+    {
+      "players": 250,
+      "duel": false,
+      "total": 750,
+      "errors": 0,
+      "late": 0,
+      "p50": 4.2,
+      "p95": 5.7,
+      "seconds": 5.13
+    },
+    {
+      "players": 500,
+      "duel": false,
+      "total": 1500,
+      "errors": 0,
+      "late": 0,
+      "p50": 2.9,
+      "p95": 13.5,
+      "seconds": 5.13
+    },
+    {
+      "players": 1000,
+      "duel": false,
+      "total": 3000,
+      "errors": 0,
+      "late": 0,
+      "p50": 797.3,
+      "p95": 2021.7,
+      "seconds": 7.28
+    },
+    {
+      "players": 50,
+      "duel": true,
+      "total": 150,
+      "errors": 0,
+      "late": 0,
+      "p50": 4.5,
+      "p95": 5.7,
+      "seconds": 1.7
+    },
+    {
+      "players": 100,
+      "duel": true,
+      "total": 300,
+      "errors": 0,
+      "late": 0,
+      "p50": 3.0,
+      "p95": 3.6,
+      "seconds": 1.71
+    },
+    {
+      "players": 250,
+      "duel": true,
+      "total": 750,
+      "errors": 0,
+      "late": 0,
+      "p50": 1.6,
+      "p95": 2.7,
+      "seconds": 1.71
+    },
+    {
+      "players": 500,
+      "duel": true,
+      "total": 1500,
+      "errors": 0,
+      "late": 0,
+      "p50": 1.1,
+      "p95": 1.3,
+      "seconds": 1.71
+    },
+    {
+      "players": 1000,
+      "duel": true,
+      "total": 3000,
+      "errors": 0,
+      "late": 0,
+      "p50": 485.0,
+      "p95": 1001.9,
+      "seconds": 2.77
+    }
+  ],
+  "redis": [
+    {
+      "players": 50,
+      "duel": false,
+      "total": 150,
+      "errors": 0,
+      "late": 0,
+      "p50": 7.7,
+      "p95": 10.0,
+      "seconds": 5.1
+    },
+    {
+      "players": 100,
+      "duel": false,
+      "total": 300,
+      "errors": 0,
+      "late": 0,
+      "p50": 5.7,
+      "p95": 7.6,
+      "seconds": 5.12
+    },
+    {
+      "players": 250,
+      "duel": false,
+      "total": 750,
+      "errors": 0,
+      "late": 0,
+      "p50": 3.0,
+      "p95": 4.1,
+      "seconds": 5.13
+    },
+    {
+      "players": 500,
+      "duel": false,
+      "total": 1500,
+      "errors": 0,
+      "late": 0,
+      "p50": 2.0,
+      "p95": 2.5,
+      "seconds": 5.13
+    },
+    {
+      "players": 1000,
+      "duel": false,
+      "total": 3000,
+      "errors": 0,
+      "late": 0,
+      "p50": 1.4,
+      "p95": 1.6,
+      "seconds": 5.13
+    },
+    {
+      "players": 50,
+      "duel": true,
+      "total": 150,
+      "errors": 0,
+      "late": 0,
+      "p50": 4.5,
+      "p95": 5.9,
+      "seconds": 1.7
+    },
+    {
+      "players": 100,
+      "duel": true,
+      "total": 300,
+      "errors": 0,
+      "late": 0,
+      "p50": 2.7,
+      "p95": 3.7,
+      "seconds": 1.71
+    },
+    {
+      "players": 250,
+      "duel": true,
+      "total": 750,
+      "errors": 0,
+      "late": 0,
+      "p50": 1.7,
+      "p95": 2.0,
+      "seconds": 1.71
+    },
+    {
+      "players": 500,
+      "duel": true,
+      "total": 1500,
+      "errors": 0,
+      "late": 0,
+      "p50": 1.1,
+      "p95": 1.1,
+      "seconds": 1.71
+    },
+    {
+      "players": 1000,
+      "duel": true,
+      "total": 3000,
+      "errors": 0,
+      "late": 0,
+      "p50": 0.8,
+      "p95": 1.7,
+      "seconds": 1.71
+    }
+  ],
+  "redis_sustained": [
+    {
+      "players": 1000,
+      "duel": false,
+      "total": 18000,
+      "errors": 0,
+      "late": 0,
+      "p50": 1.4,
+      "p95": 1.6,
+      "seconds": 30.79
+    },
+    {
+      "players": 1000,
+      "duel": true,
+      "total": 53000,
+      "errors": 0,
+      "late": 0,
+      "p50": 0.9,
+      "p95": 5.5,
+      "seconds": 30.23
+    }
+  ]
+}

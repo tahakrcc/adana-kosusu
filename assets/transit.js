@@ -21,7 +21,7 @@ const transit = window.adanaTransit = (() => {
       ]};
   }
   function available(bus,zone){
-    return zone===7 || ([3,4,5].includes(zone)&&bus.chance<.56);
+    return zone===7 || ([3,4,5,12,13,14,15,16].includes(zone)&&bus.chance<.56);
   }
   function arrange(slots,bus,zone,version) {
     if(!available(bus,zone))return;

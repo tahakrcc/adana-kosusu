@@ -9,6 +9,7 @@ const zones = [
   'Portakal Çiçeği',
   'Optimum AVM',
   'Narenciye Bahçeleri', 'Pamuk Tarlaları', 'Varda Köprüsü',
+  'Menderes Sahili','Gazipaşa','Uğur Mumcu Meydanı','Dörtyol Ağzı','Adana Garı','Çukurova Üniversitesi',
 ];
 const lanes = [-1, 0, 1];
 const barriers = ['kasa', 'tente', 'araba', 'demirBank', 'adanaBank'];
@@ -23,6 +24,7 @@ const events = {
   ice: 'Dondurmayı yakala!',
   chair: 'Dayı yola çıkıyor!', hose:'Hortuma dikkat!', motor:'Gardaş nereye böyle?',
   swarm:'Sivrisinek sürüsü!', harvest:'Traktör geliyor!',
+  slipper:'Teyzenin terliği! Zıpla!', rain:'Su birikintisi! Zıpla!',drum:'Davul zurna • Altın sırayı yakala!',
 };
 const recipes = [
   ['kebap', 'şalgam', 'Acılı Menü'],
@@ -37,7 +39,7 @@ function randomStream(seed) {
     return state / 4294967296;
   };
 }
-const courseVersion = 7;
+const courseVersion = 8;
 function difficulty(distance) {
   return distance / (distance + 1000);
 }
@@ -59,6 +61,7 @@ function newCourse(seed = crypto.getRandomValues(new Uint32Array(1))[0], version
   const stops=[], candidates=version===1?[1,2,3,4,5,6]:[1,2,3,4,5,6,7];
   if (version >= 6) candidates.push(8);
   if (version >= 7) candidates.push(9,10);
+  if(version>=8)candidates.push(11,12,13,14,15,16);
   const rows = [],
     bends = [],
     routes = [0],
@@ -69,7 +72,7 @@ function newCourse(seed = crypto.getRandomValues(new Uint32Array(1))[0], version
     block = 0;
   const tutorial = seed >= 2147483648;
   const order = tutorial ? ['melon'] : [];
-  const bag = Object.keys(events).slice(order.length,version>=7?12:8);
+  const bag = Object.keys(events).filter(k=>k!=='harvest').slice(order.length,version>=8?15:version>=7?12:8);
   while (bag.length) order.push(bag.splice(Math.floor(rng() * bag.length), 1)[0]);
   function buildBlock() {
     const base = block * 320;
@@ -86,7 +89,12 @@ function newCourse(seed = crypto.getRandomValues(new Uint32Array(1))[0], version
     function put(k, l, position, obstacle = false) {
       slots.push({ k, l, position, obstacle });
     }
-    if (kind === 'melon') {
+    if(kind==='slipper'||kind==='rain'){
+      put(kind,side,at,true);
+      put(kind,0,at+15,true);
+    }else if(kind==='drum'){
+      for(let j=0;j<6;j++)put('coin',side,at-18+j*6);
+    }else if (kind === 'melon') {
       put('karpuz', side, at, true);
       slots[0].truck = true;
       put('karpuz', 0, at + 10, true);
@@ -109,7 +117,7 @@ function newCourse(seed = crypto.getRandomValues(new Uint32Array(1))[0], version
     const gap = () => range(29 - 5 * level, 46 - 16 * level);
     for (let p = base + first; p < base + 213; p += gap()) {
       if (block === 0 && p < 132) continue;
-      if (p > at - 62 && p < eventEnd && ['melon', 'dance', 'convoy','chair'].includes(kind)) continue;
+      if (p > at - 62 && p < eventEnd && ['melon', 'dance', 'convoy','chair','rain','slipper','drum'].includes(kind)) continue;
       if (slots.some((o) => Math.abs(o.position - p) < 5)) continue;
       const type = pick(barriers), occupied = pick(lanes);
       put(type, occupied, p, true);
@@ -334,9 +342,10 @@ function updateRun(dt) {
   }
   if (dist >= show.at - 60 && run.lastEvent !== index) {
     run.lastEvent = index;
-    run.event = show;
+    run.event = show;run.rhythm=0;
     run.cooled = false;
     if(course.version>=7) window.cityPlay?.call(show.kind);
+    if(course.version>=8)gameSound.event01?.(show.kind);
     if (show.kind === 'convoy') gameSound.horn();
     else gameSound.play('pickup', 0.76);
   }
@@ -355,7 +364,7 @@ function updateRun(dt) {
     if (['melon', 'dance', 'convoy','chair','harvest'].includes(event.kind))
       message += event.side === 1 ? '  ← Sola geç' : '  Sağa geç →';
     if(event.kind==='heat'){
-      run.temp=run.cooled?32:Math.min(50,Math.floor(37+(dist-event.at+60)*.33));
+      run.temp=run.cooled?32:Math.min(course.version>=8?52:50,Math.floor(37+(dist-event.at+60)*.33));
       message=run.cooled?'32°C · Oh, serinledin!':run.temp+'°C · Bici biciyle serinle!';
     }
   }

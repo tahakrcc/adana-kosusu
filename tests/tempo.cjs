@@ -7,7 +7,7 @@ const { newCourse, runSpeed, courseVersion } = vm.runInNewContext(
   source + '\n({newCourse, runSpeed, courseVersion})',
   {window: {}, foods: ['kebap', 'şalgam', 'şırdan', 'bici', 'muzlu süt']},
 );
-assert.equal(courseVersion, 7);
+assert.equal(courseVersion, 8);
 assert.equal(runSpeed(0, false), 12);
 assert.equal(runSpeed(600, false), 24);
 assert.equal(runSpeed(1000, false), 27);
@@ -86,6 +86,6 @@ for(let n=0;n<90;n++){
     }
   }
 }
-assert.equal(cities.size,11);
-assert.equal(shows.size,13);
-console.log('11 districts, 13 events, cotton field obstacles and Varda exit OK');
+assert.equal(cities.size,17);
+assert.equal(shows.size,16);
+console.log('17 districts, 16 events, cotton field obstacles and Varda exit OK');

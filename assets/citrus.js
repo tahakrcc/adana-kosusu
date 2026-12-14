@@ -21,7 +21,7 @@ function scatterFruit(slots, seed, index, zone, stop) {
   }
 }
 function groundSpeed() {
-  return runSpeed(dist, boost > 0, course.version) * (run.lemon > 0 ? .65 : 1);
+  return runSpeed(dist, boost > 0, course.version) * (run.lemon > 0 ? .65 : run.wet ? .78 : 1);
 }
 function collectFruit(kind) {
   const id = fruits.indexOf(kind);

@@ -31,9 +31,10 @@ function makeKit(key) {
   c.height = 768;
   const g = c.getContext('2d'),
     blue = key === 'demir';
-  const color = blue ? '#4ab4f5' : '#f66c16',
+  const alt={sun:['#ae2335','#ffb226','SICAK'],night:['#121331','#59e2c9','GECE'],gold:['#996312','#ffde75','ŞAMPİYON']}[key];
+  const color = alt?.[0] || (blue ? '#4ab4f5' : '#f66c16'),
     dark = blue ? '#102c5b' : '#a12f12',
-    trim = blue ? '#193867' : '#fffaeb';
+    trim = alt?.[1] || (blue ? '#193867' : '#fffaeb');
   for (let back = 0; back < 2; back++) {
     g.save();
     g.translate(384 + 768 * back, 0);
@@ -84,7 +85,7 @@ function makeKit(key) {
       g.fillText(str, x, y, max);
     }
     if (back) {
-      type(blue ? 'DEMİRSPOR' : 'ADANASPOR', 0, 192, 48, 338);
+      type(alt?.[2]||(blue ? 'DEMİRSPOR' : 'ADANASPOR'), 0, 192, 48, 338);
       type('01', 0, 403, 310, 306);
     } else {
       g.fillStyle = '#fff5d5';
@@ -181,7 +182,21 @@ export function tailor(actors, expression, sour = {value:0}) {
     cloth.set(code, m);
     return m;
   }
-  function dress(root, key = '') {
+  let current;
+  function dress(root, key = '',guest) {
+    if(guest){
+      key='visitor';
+      if(current!==guest.ref){
+        current=guest.ref;
+        const tex=kits.get(key)||makeKit('night');kits.set(key,tex);
+        const g=tex.image.getContext('2d');
+        g.fillStyle='#142e43';g.fillRect(965,111,374,553);
+        g.fillStyle='#ffcf51';g.font='bold 44px system-ui';g.textAlign='center';
+        g.fillText('@'+guest.handle,1152,189,341);
+        g.save();g.beginPath();g.arc(1152,407,161,0,2*Math.PI);g.clip();
+        g.drawImage(guest.pic,991,246,322,322);g.restore();tex.needsUpdate=true;
+      }
+    }
     if (root.userData.kit === key) return;
     const i = root.userData.hero;
     root.userData.kit = key;
