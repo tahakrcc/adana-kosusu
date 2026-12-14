@@ -9,7 +9,7 @@ from http import HTTPStatus
 from urllib.parse import parse_qs
 import psycopg
 from psycopg_pool import ConnectionPool, PoolTimeout
-from gamecore import handle_game, identity, SCHEMA
+from gamecore import handle_game, identity, SCHEMA, migrate_plates
 
 _lock = threading.Lock()
 _pool = None
@@ -56,8 +56,11 @@ def pool():
             try:
                 with db.connection() as conn:
                     conn.execute("SELECT pg_advisory_xact_lock(190101)")
-                    if not conn.execute("SELECT to_regclass('ig_visits')").fetchone()[0]:
+                    if not conn.execute("SELECT to_regclass('garage_plate_unique')").fetchone()[0]:
                         for stmt in SCHEMA.split(';'):
+                            if 'garage_plate_unique' in stmt:
+                                conn.execute("LOCK TABLE garage IN SHARE ROW EXCLUSIVE MODE")
+                                migrate_plates(Database(conn))
                             if stmt.strip(): conn.execute(stmt)
             except Exception:
                 db.close()

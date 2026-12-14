@@ -52,6 +52,7 @@ CREATE INDEX IF NOT EXISTS daily_scores ON results(day,daily,player,distance DES
 CREATE INDEX IF NOT EXISTS players_top ON players(best DESC,name,id) WHERE best>0 AND named=1;
 CREATE INDEX IF NOT EXISTS nearby ON presence(updated,distance);
 CREATE INDEX IF NOT EXISTS runs_player ON runs(player,started);
+CREATE UNIQUE INDEX IF NOT EXISTS garage_plate_unique ON garage(plate);
 """
 
 DISTRICTS = ("Seyhan", "Yüreğir", "Çukurova", "Sarıçam", "Ceyhan","Kozan","Aladağ","Feke","İmamoğlu","Karaisalı","Karataş","Pozantı","Saimbeyli","Tufanbeyli","Yumurtalık")
@@ -163,6 +164,34 @@ def ranking(db,key):
             scores.append(dict(place=pos,name=n,best=b,me=True))
     return scores
 
+PLATE_PRICE = 1000  # 500 TL in 50-kuruş units
+
+def random_plate():
+    letters = ''.join(secrets.choice('ABCDEFGHJKLMNPRSTUVYZ') for _ in range(3))
+    return f'01 {letters} {secrets.randbelow(9000)+1000}'
+
+def migrate_plates(db):
+    # Original garage rows have no creation time. Keep one stable owner per plate.
+    duplicates = db.execute("""SELECT player FROM (
+        SELECT player,plate,ROW_NUMBER() OVER(PARTITION BY plate ORDER BY player) AS rn
+        FROM garage) ranked WHERE rn>1 OR plate IS NULL""").fetchall()
+    for (player,) in duplicates:
+        while True:
+            plate = random_plate()
+            if not db.execute("SELECT 1 FROM garage WHERE plate=?",(plate,)).fetchone():
+                db.execute("UPDATE garage SET plate=? WHERE player=?",(plate,player))
+                break
+
+def player_car(db,key):
+    for _ in range(12):
+        car=db.execute("SELECT plate,paint FROM garage WHERE player=?",(key,)).fetchone()
+        if car:return car
+        plate=random_plate()
+        if db.execute("INSERT INTO garage(player,plate,paint) VALUES(?,?,'cream') ON CONFLICT DO NOTHING",
+                      (key,plate)).rowcount:
+            return plate,'cream'
+    raise ValueError('Plaka oluşturulamadı. Tekrar dene.')
+
 def profile(db, key):
     name, coins, best, owned, equipped, named, hero, jersey, xp = db.execute(
         "SELECT name, coins, best, owned, equipped, named, hero, jersey, xp FROM players WHERE id=?", (key,)).fetchone()
@@ -172,8 +201,8 @@ def profile(db, key):
     equipped, jersey = outfits[hero]["equipped"], outfits[hero]["jersey"]
     legend=db.execute("SELECT slug FROM legends WHERE player=?",(key,)).fetchone()
     district=db.execute("SELECT district FROM districts WHERE player=? AND week=?",(key,calendar(time.time())[1])).fetchone()
-    car=db.execute("SELECT plate,paint FROM garage WHERE player=?",(key,)).fetchone() or ("01 AK 01","cream")
-    return dict(car=dict(plate=car[0],paint=car[1]),district=DISTRICTS[district[0]] if district else "",legend=legend[0] if legend else '',unlocks={k:m for k,(h,m) in LEGENDS.items()},outfits=outfits, xp=xp, rank=RANKS[min(4,xp//1000)], name=name, coins=coins, best=best, owned=json.loads(owned), equipped=equipped, jersey=jersey, prices=SHOP, named=bool(named), hero=hero, heroPrices=HEROES)
+    car=player_car(db,key)
+    return dict(car=dict(plate=car[0],paint=car[1],platePrice=PLATE_PRICE),district=DISTRICTS[district[0]] if district else "",legend=legend[0] if legend else '',unlocks={k:m for k,(h,m) in LEGENDS.items()},outfits=outfits, xp=xp, rank=RANKS[min(4,xp//1000)], name=name, coins=coins, best=best, owned=json.loads(owned), equipped=equipped, jersey=jersey, prices=SHOP, named=bool(named), hero=hero, heroPrices=HEROES)
 
 def trace_json(trace, distance):
     if not isinstance(trace,list) or len(trace)>1800:
@@ -276,9 +305,31 @@ def handle_game(route, db, key, d):
         costs=dict(cream=0,red=90,blue=90,black=120)
         if paint not in costs or not re.fullmatch('01 [A-Z]{1,3} [0-9]{2,4}',plate):
             raise ValueError('Örnek plaka 01 AK 01')
-        if costs[paint]:
-            purchase(db,key,profile(db,key),'paint_'+paint,costs[paint],d.get('price'))
-        db.execute("INSERT INTO garage VALUES(?,?,?) ON CONFLICT(player) DO UPDATE SET plate=excluded.plate,paint=excluded.paint",(key,plate,paint))
+        owner=profile(db,key)
+        current=owner['car']['plate']
+        changing=plate!=current
+        if changing and db.execute("SELECT 1 FROM garage WHERE plate=?",(plate,)).fetchone():
+            raise ValueError("Bu plaka başkasına ait!")
+        if d.get('previousPlate',current)!=current:
+            raise ValueError("Plakan değişmiş. Sayfayı yenile.")
+        if changing and (d.get('previousPlate')!=current or d.get('platePrice')!=PLATE_PRICE):
+            raise ValueError("Özel plaka 500 ₺. Sayfayı yenile.")
+        price=PLATE_PRICE if changing else 0
+        paint_cost=0 if 'paint_'+paint in owner['owned'] else costs[paint]
+        if owner['coins']<price+paint_cost:
+            raise ValueError("Bakiye yetersiz.")
+        if paint_cost:
+            purchase(db,key,owner,'paint_'+paint,paint_cost,d.get('price'))
+        if changing:
+            # Both statements and all debits belong to the same request transaction.
+            # The unique index arbitrates simultaneous purchases on different devices.
+            db.execute("DELETE FROM garage WHERE player=?",(key,))
+            if not db.execute("""INSERT INTO garage(player,plate,paint) VALUES(?,?,?)
+                    ON CONFLICT(plate) DO NOTHING""",(key,plate,paint)).rowcount:
+                raise ValueError("Bu plaka başkasına ait!")
+            db.execute("UPDATE players SET coins=coins-? WHERE id=?",(price,key))
+        else:
+            db.execute("UPDATE garage SET paint=? WHERE player=?",(paint,key))
         return profile(db,key)
     if route=="/api/promo":
         return claim(db,key,d,now)

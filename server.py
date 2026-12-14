@@ -5,7 +5,7 @@ import sqlite3
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit,parse_qs
-from gamecore import SCHEMA,handle_game,identity
+from gamecore import SCHEMA,handle_game,identity,migrate_plates
 
 ROOT=Path(__file__).resolve().parent
 
@@ -29,7 +29,11 @@ def setup(path):
                 if name == "named":
                     db.execute("UPDATE players SET named=1 WHERE name <> 'Koşucu ' || upper(substr(id,1,5))")
 
-        db.executescript("CREATE INDEX"+indexes)
+        db.execute("BEGIN IMMEDIATE")
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='index' AND name='garage_plate_unique'").fetchone():
+            migrate_plates(db)
+        for stmt in ("CREATE INDEX"+indexes).split(";"):
+            if stmt.strip(): db.execute(stmt)
 
 class Game(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):

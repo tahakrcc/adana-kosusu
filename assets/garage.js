@@ -7,9 +7,12 @@ function garagePage(body){
  const headline=line(body,'Şahin','h3');line(headline,'Rekor '+(gameStorage.getItem('01.stars')||0)+' / 12','small');
  const row=line(body,'','div');row.className='plateRow';line(row,'TR','b');
  const plate=fieldV2(row,'01 ABC 01',10);plate.value=car.plate;
- plate.oninput=()=>{if(run.previewCar&&/^01 [A-Z]{1,3} [0-9]{2,4}$/.test(plate.value.toUpperCase()))run.previewCar.plate=plate.value.toUpperCase()};
+ plate.setAttribute('aria-label','Adana plakası');
+ const normalized=()=>plate.value.trim().toUpperCase().replace(/\s+/g,' ');
+ const hint=line(body,'');hint.className='hint01';hint.setAttribute('aria-live','polite');
+ plate.oninput=()=>preview(paint);
  const save=async(id)=>{
-   player=await api('garage',{plate:plate.value,paint:id,price:paints[id][2]});
+   player=await api('garage',{plate:normalized(),previousPlate:car.plate,platePrice:car.platePrice,paint:id,price:paints[id][2]});
    balance();if(body.dataset.view==='garage')openPage('garage');
  };
  let paint=car.paint;
@@ -19,10 +22,15 @@ function garagePage(body){
  function preview(id){
    paint=id;
    run.previewCar.color=paints[id][1];
-   const cost=player.owned.includes('paint_'+id)?0:paints[id][2];
+   const value=normalized(),valid=/^01 [A-Z]{1,3} [0-9]{2,4}$/.test(value);
+   const changing=value!==car.plate;
+   run.previewCar.plate=valid?value:car.plate;
+   const cost=(player.owned.includes('paint_'+id)?0:paints[id][2])+(changing?car.platePrice:0);
+   hint.textContent=!valid?'Örnek plaka: 01 TK 01':changing?
+     'Özel plaka 500 ₺. '+car.plate+' boşa çıkacak.':'Plakan sana özel. Değiştirmek 500 ₺.';
    for(const el of palette.children)el.setAttribute('aria-pressed',String(el.dataset.paint===id));
-   apply.disabled=cost>player.coins;
-   apply.textContent=apply.disabled?'Bakiye az':cost?'Al · '+currency(cost):'Kaydet';
+   apply.disabled=!valid||cost>player.coins;
+   apply.textContent=!valid?'Geçersiz':apply.disabled?'Bakiye az':cost?'Al · '+(cost/2)+' ₺':'Kaydet';
  }
  for(const [id,[name,color,cost]] of Object.entries(paints)){
    const b=button('',()=>preview(id));b.dataset.paint=id;
@@ -31,7 +39,7 @@ function garagePage(body){
    palette.append(b);
  }
  preview(paint);
- line(body,'Rengi dene, plakayı düzenle ve kaydet.').className='hint01';
+
  if(kit)line(body,'✓ Altın jant ve kanat takılı');
  else {
    const buy=button('Altın jant + kanat   •   75 ₺',async()=>{

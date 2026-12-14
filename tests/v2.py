@@ -69,16 +69,56 @@ class City(unittest.TestCase):
         with patch('gamecore.time.time',return_value=time.time()+3700):
             with self.assertRaises(ValueError):self.call('promo',code='TEST02')
     def test_garage(self):
-        with self.assertRaises(ValueError):self.call('garage',plate='01 A 01',paint='red',price=90)
-        self.db.execute("UPDATE players SET coins=150")
-        a=self.call('garage',plate='01 A 01',paint='red',price=90)
-        b=self.call('garage',plate='01 A 02',paint='red',price=90)
+        plate=self.call('resume')['car']['plate']
+        self.assertRegex(plate,r'^01 [A-Z]{3} [0-9]{4}$')
+        self.assertEqual(self.call('resume')['car']['plate'],plate)
+        self.db.execute("UPDATE players SET coins=1089")
+        self.db.commit()
+        offer=dict(plate='01 A 01',previousPlate=plate,platePrice=1000,paint='red',price=90)
+        with self.assertRaises(ValueError):self.call('garage',**offer)
+        self.assertEqual(self.call('resume')['coins'],1089)
+        self.db.execute("UPDATE players SET coins=1150")
+        self.db.commit()
+        with self.assertRaises(ValueError):self.call('garage',**dict(offer,platePrice=0))
+        a=self.call('garage',**offer)
+        b=self.call('garage',plate='01 a 01',paint='red',price=90)
         self.assertEqual(a['coins'],60);self.assertEqual(b['coins'],60)
-        self.assertEqual(b['car']['plate'],'01 A 02')
+        self.assertEqual(b['car']['plate'],'01 A 01')
         with self.assertRaises(ValueError):self.call('tuning',price=150)
         self.db.execute('UPDATE players SET coins=175')
         for _ in range(2):self.assertEqual(self.call('tuning',price=150)['coins'],25)
         with self.assertRaises(ValueError):self.call('garage',plate='34 A 12',paint='cream')
+    def test_plate_owner(self):
+        first=self.key
+        old=self.call('resume')['car']['plate']
+        self.key=secrets.token_hex(32)
+        other=self.call('register',name='Rakip')['car']['plate']
+        self.assertNotEqual(old,other)
+        self.db.execute("UPDATE players SET coins=2000")
+        self.db.commit()
+        offer=dict(plate=old.lower(),paint='cream',platePrice=1000,previousPlate=other)
+        with self.assertRaisesRegex(ValueError,'başkasına ait'):self.call('garage',**offer)
+        self.assertEqual(self.call('resume')['coins'],2000)
+        second=self.key
+        self.key=first
+        args=dict(plate=' 01  tk 01 ',paint='cream',platePrice=1000,previousPlate=old)
+        self.assertEqual(self.call('garage',**args)['coins'],1000)
+        self.assertEqual(self.call('garage',plate='01 TK 01',paint='blue',price=90)['coins'],910)
+        with self.assertRaises(ValueError):self.call('garage',**dict(args,plate='01 TK 02'))
+        self.key=second
+        self.assertEqual(self.call('garage',**offer)['coins'],1000)
+
+    def test_migration(self):
+        self.db.execute("DROP INDEX garage_plate_unique")
+        self.db.execute("UPDATE garage SET plate='01 ABC 11'")
+        self.db.execute("INSERT INTO garage VALUES('duplicate','01 ABC 11','blue')")
+        self.db.execute("INSERT INTO garage VALUES('unique','01 A 22','red')")
+        gamecore.migrate_plates(Database(self.db) if pg else self.db)
+        self.db.execute("CREATE UNIQUE INDEX garage_plate_unique ON garage(plate)")
+        self.assertEqual(self.db.execute("SELECT count(*) FROM garage WHERE plate='01 ABC 11'").fetchone()[0],1)
+        self.assertEqual(self.db.execute("SELECT paint FROM garage WHERE player='duplicate'").fetchone()[0],'blue')
+        self.assertEqual(self.db.execute("SELECT plate FROM garage WHERE player='unique'").fetchone()[0],'01 A 22')
+
     def test_teams(self):
         self.assertEqual(len(self.call('season',district=14)['teams']),15)
         self.call('community',op='school',school=4)
